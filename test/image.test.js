@@ -491,6 +491,25 @@ describe('Image', function () {
       img.src = path.join(bmpDir, 'negative-height.bmp')
     })
 
+    it('rejects oversized top-down BMP dimensions', async function () {
+      function createBmp(height) {
+        const bmp = Buffer.alloc(54)
+        bmp.write('BM', 0)
+        bmp.writeUInt32LE(bmp.length, 2)
+        bmp.writeUInt32LE(54, 10)
+        bmp.writeUInt32LE(40, 14)
+        bmp.writeInt32LE(4, 18)
+        bmp.writeInt32LE(height, 22)
+        bmp.writeUInt16LE(1, 26)
+        bmp.writeUInt16LE(24, 28)
+        return bmp
+      }
+
+      for (const height of [-10001, -1073741888, -0x80000000]) {
+        await assert.rejects(loadImage(createBmp(height)), /too large image height/)
+      }
+    })
+
     it('color palette', function (done) {
       const img = new Image()
 
