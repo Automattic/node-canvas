@@ -6,6 +6,7 @@
 using namespace std;
 using namespace BMPParser;
 
+// Keep this limit: pixel counts, byte lengths, and pixel offsets must fit in int32_t.
 #define MAX_IMG_SIZE 10000
 
 #define E(cond, msg) if(cond) return setErr(msg)
@@ -107,7 +108,7 @@ void Parser::parse(uint8_t *buf, int bufSize, uint8_t *format){
   // Image height (specification allows negative values)
   h = dibSize == 12 ? U2() : I4();
   E(!h, "image height is 0");
-  E(h > MAX_IMG_SIZE, "too large image height");
+  E(h < -MAX_IMG_SIZE || h > MAX_IMG_SIZE, "too large image height");
 
   bool isHeightNegative = h < 0;
   if(isHeightNegative) h = -h;
@@ -222,15 +223,15 @@ void Parser::parse(uint8_t *buf, int bufSize, uint8_t *format){
   bool premul = format ? format[4] : 0;
 
   // Main loop
-  for(int y = yStart; y != yEnd; y += dy){
+  for(int32_t y = yStart; y != yEnd; y += dy){
     // Use in-byte offset for bpp < 8
     uint8_t colOffset = 0;
     uint8_t cval = 0;
     uint32_t val = 0;
 
-    for(int x = 0; x != w; x++){
+    for(int32_t x = 0; x != w; x++){
       // Index in the output image data
-      int i = (x + y * w) << 2;
+      int32_t i = (x + y * w) << 2;
 
       switch(compr){
         case 0: // BI_RGB
