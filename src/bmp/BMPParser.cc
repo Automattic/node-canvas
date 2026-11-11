@@ -202,15 +202,9 @@ void Parser::parse(uint8_t *buf, int bufSize, uint8_t *format){
   E(ptr - data + imgdSize > len, "not enough image data");
 
   // Direction of reading rows
-  int yStart = h - 1;
-  int yEnd = -1;
-  int dy = isHeightNegative ? 1 : -1;
-
-  // In case of negative height, read rows backward
-  if(isHeightNegative){
-    yStart = 0;
-    yEnd = h;
-  }
+  int32_t yStart = isHeightNegative ? 0 : h - 1;
+  int32_t yEnd = isHeightNegative ? h : -1;
+  int32_t dy = isHeightNegative ? 1 : -1;
 
   // Allocate output image data array
   int buffLen = w * h << 2;
