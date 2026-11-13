@@ -105,7 +105,7 @@ ImageSurface::loadFromBuffer(uint8_t *buf, unsigned len) {
   if (len == 0) return CAIRO_STATUS_READ_ERROR;
 
   uint8_t data[4] = {0};
-  memcpy(data, buf, (len < 4 ? len : 4) * sizeof(uint8_t));
+  memcpy(data, buf, len < 4 ? len : 4);
 
   if (isPNG(data)) return loadPNGFromBuffer(buf);
 
@@ -266,8 +266,8 @@ ImageSurface::loadSurface() {
   uint8_t head[1000] = {0};
   fseek(stream, 0 , SEEK_END);
   long len = ftell(stream);
-  unsigned head_len = (len < 1000 ? len : 1000);
-  unsigned head_size = head_len * sizeof(uint8_t);
+  unsigned head_len = len < 1000 ? len : 1000;
+  unsigned head_size = head_len;
   rewind(stream);
   if (head_size != fread(&head, 1, head_size, stream)) {
     fclose(stream);
