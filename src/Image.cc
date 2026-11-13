@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <sys/stat.h>
+#include <new>
 
 /* Cairo limit:
   * https://lists.cairographics.org/archives/cairo/2010-December/021422.html
@@ -381,7 +382,7 @@ ImageSurface::loadGIFFromBuffer(uint8_t *buf, unsigned len) {
   width = naturalWidth = gif->SWidth;
   height = naturalHeight = gif->SHeight;
 
-  uint8_t *data = new uint8_t[naturalWidth * naturalHeight * 4];
+  uint8_t *data = new (std::nothrow) uint8_t[naturalWidth * naturalHeight * 4];
   if (!data) {
     GIF_CLOSE_FILE(gif);
     this->errorInfo.set(NULL, "malloc", errno);
@@ -602,7 +603,7 @@ ImageSurface::decodeJPEGIntoSurface(jpeg_decompress_struct *args, Orientation or
   const int channels = 4;
   cairo_status_t status = CAIRO_STATUS_SUCCESS;
 
-  uint8_t *data = new uint8_t[naturalWidth * naturalHeight * channels];
+  uint8_t *data = new (std::nothrow) uint8_t[naturalWidth * naturalHeight * channels];
   if (!data) {
     jpeg_abort_decompress(args);
     jpeg_destroy_decompress(args);
@@ -610,7 +611,7 @@ ImageSurface::decodeJPEGIntoSurface(jpeg_decompress_struct *args, Orientation or
     return CAIRO_STATUS_NO_MEMORY;
   }
 
-  uint8_t *src = new uint8_t[naturalWidth * args->output_components];
+  uint8_t *src = new (std::nothrow) uint8_t[naturalWidth * args->output_components];
   if (!src) {
     delete[] data;
     jpeg_abort_decompress(args);
@@ -662,9 +663,8 @@ ImageSurface::decodeJPEGIntoSurface(jpeg_decompress_struct *args, Orientation or
 
   jpeg_finish_decompress(args);
   jpeg_destroy_decompress(args);
-  status = cairo_surface_status(_surface);
-
-  rotatePixels(data, naturalWidth, naturalHeight, channels, orientation);
+  if (!status) status = cairo_surface_status(_surface);
+  if (!status) status = rotatePixels(data, naturalWidth, naturalHeight, channels, orientation);
 
   delete[] src;
 
@@ -735,7 +735,7 @@ ImageSurface::decodeJPEGBufferIntoMimeSurface(uint8_t *buf, unsigned len) {
   // Data alloc
   // 8 pixels per byte using Alpha Channel format to reduce memory requirement.
   int buf_size = naturalHeight * cairo_format_stride_for_width(CAIRO_FORMAT_A1, naturalWidth);
-  uint8_t *data = new uint8_t[buf_size];
+  uint8_t *data = new (std::nothrow) uint8_t[buf_size];
   if (!data) {
     this->errorInfo.set(NULL, "malloc", errno);
     return CAIRO_STATUS_NO_MEMORY;
@@ -1119,7 +1119,7 @@ void ImageSurface::updateDimensionsForOrientation(Orientation orientation) {
  * Rotates the pixels to the correct orientation.
  */
 
-void
+cairo_status_t
 ImageSurface::rotatePixels(uint8_t* pixels, int width, int height, int channels,
                     Orientation orientation) {
   auto swapPixel = [channels](uint8_t* pixels, int src_idx, int dst_idx) {
@@ -1153,11 +1153,11 @@ ImageSurface::rotatePixels(uint8_t* pixels, int width, int height, int channels,
     }
   };
 
-  auto rotate90 = [](uint8_t* pixels, int width, int height, int channels) {
+  auto rotate90 = [](uint8_t* pixels, int width, int height, int channels) -> cairo_status_t {
     const int n_bytes = width * height * channels;
-    uint8_t *unrotated = new uint8_t[n_bytes];
+    uint8_t *unrotated = new (std::nothrow) uint8_t[n_bytes];
     if (!unrotated) {
-        return;
+        return CAIRO_STATUS_NO_MEMORY;
     }
     std::memcpy(unrotated, pixels, n_bytes);
     for (int y = 0;  y < height;  ++y) {
@@ -1168,13 +1168,14 @@ ImageSurface::rotatePixels(uint8_t* pixels, int width, int height, int channels,
       }
     }
     delete[] unrotated;
+    return CAIRO_STATUS_SUCCESS;
   };
 
-  auto rotate270 = [](uint8_t* pixels, int width, int height, int channels) {
+  auto rotate270 = [](uint8_t* pixels, int width, int height, int channels) -> cairo_status_t {
     const int n_bytes = width * height * channels;
-    uint8_t *unrotated = new uint8_t[n_bytes];
+    uint8_t *unrotated = new (std::nothrow) uint8_t[n_bytes];
     if (!unrotated) {
-        return;
+        return CAIRO_STATUS_NO_MEMORY;
     }
     std::memcpy(unrotated, pixels, n_bytes);
     for (int y = 0;  y < height;  ++y) {
@@ -1185,6 +1186,7 @@ ImageSurface::rotatePixels(uint8_t* pixels, int width, int height, int channels,
       }
     }
     delete[] unrotated;
+    return CAIRO_STATUS_SUCCESS;
   };
 
   switch (orientation) {
@@ -1199,23 +1201,20 @@ ImageSurface::rotatePixels(uint8_t* pixels, int width, int height, int channels,
       mirrorVert(pixels, width, height, channels);
       break;
     case ROTATE_90_CW:
-      rotate90(pixels, height, width, channels);  // swap w/h because we need orig w/h
-      break;
+      return rotate90(pixels, height, width, channels);  // swap w/h because we need orig w/h
     case ROTATE_270_CW:
-      rotate270(pixels, height, width, channels);  // swap w/h because we need orig w/h
-      break;
+      return rotate270(pixels, height, width, channels);  // swap w/h because we need orig w/h
     case MIRROR_HORIZ_AND_ROTATE_90_CW:
       mirrorHoriz(pixels, height, width, channels);  // swap w/h because we need orig w/h
-      rotate90(pixels, height, width, channels);
-      break;
+      return rotate90(pixels, height, width, channels);
     case MIRROR_HORIZ_AND_ROTATE_270_CW:
       mirrorHoriz(pixels, height, width, channels);  // swap w/h because we need orig w/h
-      rotate270(pixels, height, width, channels);
-      break;
+      return rotate270(pixels, height, width, channels);
     case NORMAL:
     default:
       break;
   }
+  return CAIRO_STATUS_SUCCESS;
 }
 
 /*
@@ -1352,7 +1351,7 @@ cairo_status_t ImageSurface::loadBMP(FILE *stream){
     return CAIRO_STATUS_READ_ERROR;
   }
 
-  uint8_t *buf = new uint8_t[s.st_size];
+  uint8_t *buf = new (std::nothrow) uint8_t[s.st_size];
 
   if (!buf) {
     fclose(stream);

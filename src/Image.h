@@ -73,7 +73,7 @@ class ImageSurface {
     };
     Orientation getExifOrientation(Reader& jpeg);
     void updateDimensionsForOrientation(Orientation orientation);
-    void rotatePixels(uint8_t* pixels, int width, int height, int channels, Orientation orientation);
+    cairo_status_t rotatePixels(uint8_t* pixels, int width, int height, int channels, Orientation orientation);
     cairo_status_t loadBMPFromBuffer(uint8_t *buf, unsigned len);
     cairo_status_t loadBMP(FILE *stream);
     CanvasError errorInfo;
