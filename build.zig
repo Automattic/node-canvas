@@ -160,6 +160,7 @@ pub fn build(b: *std.Build) void {
             "-fno-c++-static-destructors",
             if (target.result.os.tag == .windows) "-DCAIRO_WIN32_STATIC_BUILD" else "",
             "-DLUNASVG_BUILD_STATIC",
+            "-Werror=unreachable-code-aggressive",
         },
     });
 

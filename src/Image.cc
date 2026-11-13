@@ -111,8 +111,6 @@ ImageSurface::loadFromBuffer(uint8_t *buf, unsigned len) {
 
   if (isGIF(data)) {
     return loadGIFFromBuffer(buf, len);
-    this->errorInfo.set("node-canvas was built without GIF support");
-    return CAIRO_STATUS_READ_ERROR;
   }
 
   if (isJPEG(data)) {
@@ -251,14 +249,10 @@ ImageSurface::loadSurface() {
 
   if (isGIF(buf)) {
     return loadGIF(stream);
-    this->errorInfo.set("node-canvas was built without GIF support");
-    return CAIRO_STATUS_READ_ERROR;
   }
 
   if (isJPEG(buf)) {
     return loadJPEG(stream);
-    this->errorInfo.set("node-canvas was built without JPEG support");
-    return CAIRO_STATUS_READ_ERROR;
   }
 
   // confirm svg using first 1000 chars
