@@ -624,6 +624,24 @@ describe('Image', function () {
         )
     })
 
+    it('rejects a PNG whose chunk length runs past the end of the buffer (GHSA: readPNG OOB read)', async function () {
+      const control = await loadImage(pngClock)
+      assert.ok(control.width > 0)
+
+      // valid signature + IHDR + a header declaring a 7.9MB chunk with no body
+      const zlib = require('zlib')
+      const chunk = (type, data) => {
+        const len = Buffer.alloc(4); len.writeUInt32BE(data.length)
+        const td = Buffer.concat([Buffer.from(type, 'latin1'), data])
+        const crc = Buffer.alloc(4); crc.writeUInt32BE(zlib.crc32(td) >>> 0)
+        return Buffer.concat([len, td, crc])
+      }
+      const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(1, 0); ihdr.writeUInt32BE(1, 4); ihdr[8] = 8; ihdr[9] = 6
+      const starved = Buffer.alloc(8); starved.writeUInt32BE(7900000); starved.write('zzZz', 4, 'latin1')
+      const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', ihdr), starved])
+      await assert.rejects(loadImage(png))   // clean error, not a process crash
+    })
+
     function testImgd (img, data) {
       const ctx = createCanvas(img.width, img.height).getContext('2d')
       ctx.drawImage(img, 0, 0)

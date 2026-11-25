@@ -40,7 +40,7 @@ class ImageSurface {
     cairo_surface_t *surface();
     cairo_status_t loadSurface();
     cairo_status_t loadFromBuffer(uint8_t *buf, unsigned len);
-    cairo_status_t loadPNGFromBuffer(uint8_t *buf);
+    cairo_status_t loadPNGFromBuffer(uint8_t *buf, unsigned len);
     cairo_status_t loadPNG();
     void clearData();
     cairo_surface_t* transferSurface();
