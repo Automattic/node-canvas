@@ -286,7 +286,7 @@ Image::loadFromBuffer(uint8_t *buf, unsigned len) {
   uint8_t data[4] = {0};
   memcpy(data, buf, len < 4 ? len : 4);
 
-  if (isPNG(data)) return loadPNGFromBuffer(buf);
+  if (isPNG(data)) return loadPNGFromBuffer(buf, len);
 
   if (isGIF(data)) {
 #ifdef HAVE_GIF
@@ -337,8 +337,8 @@ Image::loadFromBuffer(uint8_t *buf, unsigned len) {
  */
 
 cairo_status_t
-Image::loadPNGFromBuffer(uint8_t *buf) {
-  read_closure_t closure{ env, 0, buf };
+Image::loadPNGFromBuffer(uint8_t *buf, unsigned len) {
+  read_closure_t closure{ env, len, buf };
   _surface = cairo_image_surface_create_from_png_stream(readPNG, &closure);
   return cairo_surface_status(_surface);
 }
@@ -350,9 +350,15 @@ Image::loadPNGFromBuffer(uint8_t *buf) {
 cairo_status_t
 Image::readPNG(void *c, uint8_t *data, unsigned int len) {
   read_closure_t *closure = (read_closure_t *) c;
-  memcpy(data, closure->buf + closure->len, len);
-  closure->len += len;
-  return CAIRO_STATUS_SUCCESS;
+  // libpng requests as many bytes as the (attacker-controlled) chunk lengths
+  // say; refuse to read past the end of the input instead of over-reading.
+  if (len <= closure->len) {
+    memcpy(data, closure->buf, len);
+    closure->len -= len;
+    closure->buf += len;
+    return CAIRO_STATUS_SUCCESS;
+  }
+  return CAIRO_STATUS_READ_ERROR;
 }
 
 /*
