@@ -287,10 +287,7 @@ orderRange(
 }
 
 static void
-orderRunsPhysically(
-  std::vector<GlyphRun>& line,
-  canvas_state_t* state
-) {
+orderRunsPhysically(std::vector<GlyphRun>& line) {
   uint8_t levelOr = 0;
   uint8_t levelAnd = 1;
 
@@ -542,7 +539,7 @@ layoutText(
   hb_buffer_destroy(buffer);
 
   std::sort(layout.runs.begin(), layout.runs.end(), compareGlyphRunTextPosition);
-  orderRunsPhysically(layout.runs, state);
+  orderRunsPhysically(layout.runs);
 
   layout.anchorY = getBaselineAdjustment(state->textBaseline, layout.metrics, fontSize);
 
