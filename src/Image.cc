@@ -583,13 +583,13 @@ private:
 };
 
 void ImageSurface::jpegToARGB(jpeg_decompress_struct* args, uint8_t* data, uint8_t* src, JPEGDecodeL decode) {
-  int stride = naturalWidth * 4;
+  uint32_t *dst = reinterpret_cast<uint32_t*>(data);
   for (int y = 0; y < naturalHeight; ++y) {
     jpeg_read_scanlines(args, &src, 1);
-    uint32_t *row = (uint32_t*)(data + stride * y);
+    uint8_t *pixel = src;
     for (int x = 0; x < naturalWidth; ++x) {
-      int bx = args->output_components * x;
-      row[x] = decode(src + bx);
+      *dst++ = decode(pixel);
+      pixel += args->output_components;
     }
   }
 }
