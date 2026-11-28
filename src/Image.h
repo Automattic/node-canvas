@@ -6,6 +6,7 @@
 #include "CanvasError.h"
 #include <functional>
 #include <napi.h>
+#include <cstddef>
 #include <stdint.h> // node < 7 uses libstdc++ on macOS which lacks complete c++11
 #include <optional>
 
@@ -73,7 +74,7 @@ class ImageSurface {
     };
     Orientation getExifOrientation(Reader& jpeg);
     void updateDimensionsForOrientation(Orientation orientation);
-    cairo_status_t rotatePixels(uint8_t* pixels, int width, int height, int channels, Orientation orientation);
+    cairo_status_t rotatePixels(uint8_t* pixels, std::size_t width, std::size_t height, unsigned channels, Orientation orientation);
     cairo_status_t loadBMPFromBuffer(uint8_t *buf, unsigned len);
     cairo_status_t loadBMP(FILE *stream);
     CanvasError errorInfo;
