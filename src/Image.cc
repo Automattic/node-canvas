@@ -961,7 +961,7 @@ Image::decodeJPEGBufferIntoMimeSurface(uint8_t *buf, unsigned len) {
   // Data alloc
   // 8 pixels per byte using Alpha Channel format to reduce memory requirement.
   int buf_size = naturalHeight * cairo_format_stride_for_width(CAIRO_FORMAT_A1, naturalWidth);
-  uint8_t *data = new (std::nothrow) uint8_t[buf_size];
+  uint8_t *data = new (std::nothrow) uint8_t[buf_size]{};
   if (!data) {
     this->errorInfo.set(NULL, "malloc", errno);
     return CAIRO_STATUS_NO_MEMORY;
