@@ -739,6 +739,7 @@ ImageSurface::decodeJPEGBufferIntoMimeSurface(uint8_t *buf, unsigned len) {
   int buf_size = naturalHeight * cairo_format_stride_for_width(CAIRO_FORMAT_A1, naturalWidth);
   uint8_t *data = new (std::nothrow) uint8_t[buf_size]{};
   if (!data) {
+    jpeg_destroy_decompress(&args);
     this->errorInfo.set(NULL, "malloc", errno);
     return CAIRO_STATUS_NO_MEMORY;
   }
