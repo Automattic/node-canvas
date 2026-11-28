@@ -958,7 +958,10 @@ Image::decodeJPEGBufferIntoMimeSurface(uint8_t *buf, unsigned len) {
   width = naturalWidth = args.output_width;
   height = naturalHeight = args.output_height;
 
-  // Data alloc
+  BufferReader reader(buf, len);
+  Orientation orientation = getExifOrientation(reader);
+  updateDimensionsForOrientation(orientation);
+
   // 8 pixels per byte using Alpha Channel format to reduce memory requirement.
   int buf_size = naturalHeight * cairo_format_stride_for_width(CAIRO_FORMAT_A1, naturalWidth);
   uint8_t *data = new (std::nothrow) uint8_t[buf_size]{};
@@ -966,10 +969,6 @@ Image::decodeJPEGBufferIntoMimeSurface(uint8_t *buf, unsigned len) {
     this->errorInfo.set(NULL, "malloc", errno);
     return CAIRO_STATUS_NO_MEMORY;
   }
-
-  BufferReader reader(buf, len);
-  Orientation orientation = getExifOrientation(reader);
-  updateDimensionsForOrientation(orientation);
 
   // New image surface
   _surface = cairo_image_surface_create_for_data(
