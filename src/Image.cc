@@ -990,8 +990,6 @@ Image::decodeJPEGBufferIntoMimeSurface(uint8_t *buf, unsigned len) {
     return status;
   }
 
-  rotatePixels(data, naturalWidth, naturalHeight, 1, orientation);
-
   _data = data;
 
   return assignDataAsMime(buf, len, CAIRO_MIME_TYPE_JPEG);
