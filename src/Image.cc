@@ -828,7 +828,7 @@ void Image::jpegToARGB(jpeg_decompress_struct* args, uint8_t* data, uint8_t* src
 
 cairo_status_t
 Image::decodeJPEGIntoSurface(jpeg_decompress_struct *args, Orientation orientation) {
-  const int channels = 4;
+  const unsigned channels = 4;
 
   uint8_t *data = new (std::nothrow) uint8_t[
     static_cast<size_t>(naturalWidth) * static_cast<size_t>(naturalHeight) * channels
@@ -887,7 +887,13 @@ Image::decodeJPEGIntoSurface(jpeg_decompress_struct *args, Orientation orientati
 
   updateDimensionsForOrientation(orientation);
 
-  cairo_status_t status = rotatePixels(data, naturalWidth, naturalHeight, channels, orientation);
+  cairo_status_t status = rotatePixels(
+    data,
+    static_cast<size_t>(naturalWidth),
+    static_cast<size_t>(naturalHeight),
+    channels,
+    orientation
+  );
 
   if (status) {
     delete[] data;
@@ -1370,50 +1376,50 @@ void Image::updateDimensionsForOrientation(Orientation orientation) {
  */
 
 cairo_status_t
-Image::rotatePixels(uint8_t* pixels, int width, int height, int channels,
+Image::rotatePixels(uint8_t* pixels, size_t width, size_t height, unsigned channels,
                     Orientation orientation) {
-  auto swapPixel = [channels](uint8_t* pixels, int src_idx, int dst_idx) {
+  auto swapPixel = [channels](uint8_t* pixels, size_t src_idx, size_t dst_idx) {
     uint8_t tmp;
-    for (int i = 0;  i < channels;  ++i) {
+    for (unsigned i = 0;  i < channels;  ++i) {
       tmp = pixels[src_idx + i];
       pixels[src_idx + i] = pixels[dst_idx + i];
       pixels[dst_idx + i] = tmp;
     }
   };
 
-  auto mirrorHoriz = [swapPixel](uint8_t* pixels, int width, int height, int channels) {
-    int midX = width / 2;  // ok to truncate if odd, since we don't swap a center pixel
-    for (int y = 0;  y < height;  ++y) {
-      for (int x = 0;  x < midX;  ++x) {
-        int orig_idx = (y * width + x) * channels;
-        int new_idx = (y * width + width - 1 - x) * channels;
+  auto mirrorHoriz = [swapPixel](uint8_t* pixels, size_t width, size_t height, unsigned channels) {
+    size_t midX = width / 2;  // ok to truncate if odd, since we don't swap a center pixel
+    for (size_t y = 0;  y < height;  ++y) {
+      for (size_t x = 0;  x < midX;  ++x) {
+        size_t orig_idx = (y * width + x) * channels;
+        size_t new_idx = (y * width + width - 1 - x) * channels;
         swapPixel(pixels, orig_idx, new_idx);
       }
     }
   };
 
-  auto mirrorVert = [swapPixel](uint8_t* pixels, int width, int height, int channels) {
-    int midY = height / 2;  // ok to truncate if odd, since we don't swap a center pixel
-    for (int y = 0;  y < midY;  ++y) {
-      for (int x = 0;  x < width;  ++x) {
-        int orig_idx = (y * width + x) * channels;
-        int new_idx = ((height - y - 1) * width + x) * channels;
+  auto mirrorVert = [swapPixel](uint8_t* pixels, size_t width, size_t height, unsigned channels) {
+    size_t midY = height / 2;  // ok to truncate if odd, since we don't swap a center pixel
+    for (size_t y = 0;  y < midY;  ++y) {
+      for (size_t x = 0;  x < width;  ++x) {
+        size_t orig_idx = (y * width + x) * channels;
+        size_t new_idx = ((height - y - 1) * width + x) * channels;
         swapPixel(pixels, orig_idx, new_idx);
       }
     }
   };
 
-  auto rotate90 = [](uint8_t* pixels, int width, int height, int channels) -> cairo_status_t {
-    const int n_bytes = width * height * channels;
+  auto rotate90 = [](uint8_t* pixels, size_t width, size_t height, unsigned channels) -> cairo_status_t {
+    const size_t n_bytes = width * height * channels;
     uint8_t *unrotated = new (std::nothrow) uint8_t[n_bytes];
     if (!unrotated) {
         return CAIRO_STATUS_NO_MEMORY;
     }
     std::memcpy(unrotated, pixels, n_bytes);
-    for (int y = 0;  y < height;  ++y) {
-      for (int x = 0;  x < width ;  ++x) {
-        int orig_idx = (y * width + x) * channels;
-        int new_idx = (x * height + height - 1 - y) * channels;
+    for (size_t y = 0;  y < height;  ++y) {
+      for (size_t x = 0;  x < width ;  ++x) {
+        size_t orig_idx = (y * width + x) * channels;
+        size_t new_idx = (x * height + height - 1 - y) * channels;
         std::memcpy(pixels + new_idx, unrotated + orig_idx, channels);
       }
     }
@@ -1421,17 +1427,17 @@ Image::rotatePixels(uint8_t* pixels, int width, int height, int channels,
     return CAIRO_STATUS_SUCCESS;
   };
 
-  auto rotate270 = [](uint8_t* pixels, int width, int height, int channels) -> cairo_status_t {
-    const int n_bytes = width * height * channels;
+  auto rotate270 = [](uint8_t* pixels, size_t width, size_t height, unsigned channels) -> cairo_status_t {
+    const size_t n_bytes = width * height * channels;
     uint8_t *unrotated = new (std::nothrow) uint8_t[n_bytes];
     if (!unrotated) {
         return CAIRO_STATUS_NO_MEMORY;
     }
     std::memcpy(unrotated, pixels, n_bytes);
-    for (int y = 0;  y < height;  ++y) {
-      for (int x = 0;  x < width ;  ++x) {
-        int orig_idx = (y * width + x) * channels;
-        int new_idx = ((width - 1 - x) * height + y) * channels;
+    for (size_t y = 0;  y < height;  ++y) {
+      for (size_t x = 0;  x < width ;  ++x) {
+        size_t orig_idx = (y * width + x) * channels;
+        size_t new_idx = ((width - 1 - x) * height + y) * channels;
         std::memcpy(pixels + new_idx, unrotated + orig_idx, channels);
       }
     }
