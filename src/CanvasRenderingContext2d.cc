@@ -2436,7 +2436,17 @@ Context2d::paintText(const Napi::CallbackInfo& info, bool stroke) {
   constexpr size_t CR_GLYPH_BUF_SIZE = 1024;
   cairo_glyph_t glyphs[CR_GLYPH_BUF_SIZE];
 
-  TextLayout layout = layoutText(textBuffer, textLength, state, data);
+  TextLayout layout = layoutText(
+    data,
+    state->lang,
+    state->direction,
+    state->fontProperties,
+    state->textBaseline,
+    state->textAlignment,
+    textBuffer,
+    textLength
+  );
+
   double x = args[0] - layout.anchorX;
   double y = args[1] + layout.anchorY;
 
@@ -2659,7 +2669,16 @@ Context2d::MeasureText(const Napi::CallbackInfo& info) {
   Napi::Object obj = Napi::Object::New(env);
   InstanceData* data = env.GetInstanceData<InstanceData>();
 
-  TextLayout layout = layoutText(textBuffer, textLength, state, data);
+  TextLayout layout = layoutText(
+    data,
+    state->lang,
+    state->direction,
+    state->fontProperties,
+    state->textBaseline,
+    state->textAlignment,
+    textBuffer,
+    textLength
+  );
 
   double fontSize = state->fontProperties.size;
   double ax = 0;

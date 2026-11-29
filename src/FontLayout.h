@@ -87,8 +87,12 @@ struct TextLayout {
 
 TextLayout
 layoutText(
+  InstanceData* data,
+  const std::string lang,
+  const std::string direction,
+  const FontProperties& properties,
+  text_baseline_t baseline,
+  text_align_t alignment,
   char16_t* textBuffer,
-  size_t textLength,
-  canvas_state_t* state,
-  InstanceData* data
+  size_t textLength
 );

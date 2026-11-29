@@ -53,14 +53,12 @@ double getBaselineAdjustment(text_baseline_t baseline, FontMetrics metrics, doub
 }
 
 text_align_t
-resolveTextAlignment(canvas_state_t* state) {
-  text_align_t alignment = state->textAlignment;
-
+resolveTextAlignment(std::string direction, text_align_t alignment) {
   // Convert start/end to left/right based on direction
   if (alignment == TEXT_ALIGNMENT_START) {
-    return (state->direction == "rtl") ? TEXT_ALIGNMENT_RIGHT : TEXT_ALIGNMENT_LEFT;
+    return (direction == "rtl") ? TEXT_ALIGNMENT_RIGHT : TEXT_ALIGNMENT_LEFT;
   } else if (alignment == TEXT_ALIGNMENT_END) {
-    return (state->direction == "rtl") ? TEXT_ALIGNMENT_LEFT : TEXT_ALIGNMENT_RIGHT;
+    return (direction == "rtl") ? TEXT_ALIGNMENT_LEFT : TEXT_ALIGNMENT_RIGHT;
   }
 
   return alignment;
@@ -310,10 +308,14 @@ orderRunsPhysically(std::vector<GlyphRun>& line) {
 
 TextLayout
 layoutText(
+  InstanceData* data,
+  const std::string lang,
+  const std::string direction,
+  const FontProperties& properties,
+  text_baseline_t baseline,
+  text_align_t alignment,
   char16_t* textBuffer,
-  size_t textLength,
-  canvas_state_t* state,
-  InstanceData* data
+  size_t textLength
 ) {
   // All whitespace characters become spaces. Ported from Firefox. Removing
   // paragraphs makes segmenting easier, and there's no concept of paragraphs in
@@ -351,10 +353,10 @@ layoutText(
   LOG("Processing text with script iterator, buffer size: %zu\n", textLength);
 
   // Initialize script iterator
-  ItemizeState itemizer(textBuffer, textLength, state->direction == "ltr" ? 0 : 1);
+  ItemizeState itemizer(textBuffer, textLength, direction == "ltr" ? 0 : 1);
   std::vector<std::string> fallbacks;
   script_t lastScript = SCRIPT_NONE;
-  double fontSize = state->fontProperties.size;
+  double fontSize = properties.size;
 
   hb_buffer_t* buffer = hb_buffer_create();
   hb_buffer_set_cluster_level(buffer, HB_BUFFER_CLUSTER_LEVEL_MONOTONE_CHARACTERS);
@@ -379,7 +381,7 @@ layoutText(
     }
 
     std::vector<FontDescriptor*> matches = data->fontManager.query(
-      state->fontProperties,
+      properties,
       data->cppFontSet,
       fallbacks
     );
@@ -444,7 +446,7 @@ layoutText(
           work.end - work.start
         );
         hb_buffer_set_script(buffer, script_to_hb_script(script));
-        hb_buffer_set_language(buffer, hb_language_from_string(state->lang.c_str(), -1));
+        hb_buffer_set_language(buffer, hb_language_from_string(lang.c_str(), -1));
         hb_buffer_set_direction(
           buffer,
           level & 1 ? HB_DIRECTION_RTL : HB_DIRECTION_LTR
@@ -541,7 +543,7 @@ layoutText(
   std::sort(layout.runs.begin(), layout.runs.end(), compareGlyphRunTextPosition);
   orderRunsPhysically(layout.runs);
 
-  layout.anchorY = getBaselineAdjustment(state->textBaseline, layout.metrics, fontSize);
+  layout.anchorY = getBaselineAdjustment(baseline, layout.metrics, fontSize);
 
   layout.width = 0;
   for (GlyphRun& run : layout.runs) {
@@ -551,7 +553,7 @@ layoutText(
     }
   }
 
-  switch (resolveTextAlignment(state)) {
+  switch (resolveTextAlignment(direction, alignment)) {
     case TEXT_ALIGNMENT_CENTER:
       layout.anchorX = layout.width / 2;
       break;
