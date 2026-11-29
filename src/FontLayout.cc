@@ -543,7 +543,7 @@ layoutText(
   std::sort(layout.runs.begin(), layout.runs.end(), compareGlyphRunTextPosition);
   orderRunsPhysically(layout.runs);
 
-  layout.anchorY = getBaselineAdjustment(baseline, layout.metrics, fontSize);
+  layout.originY = getBaselineAdjustment(baseline, layout.metrics, fontSize);
 
   layout.width = 0;
   for (GlyphRun& run : layout.runs) {
@@ -555,13 +555,13 @@ layoutText(
 
   switch (resolveTextAlignment(direction, alignment)) {
     case TEXT_ALIGNMENT_CENTER:
-      layout.anchorX = layout.width / 2;
+      layout.originX = layout.width / 2;
       break;
     case TEXT_ALIGNMENT_RIGHT:
-      layout.anchorX = layout.width;
+      layout.originX = layout.width;
       break;
     default: // TEXT_ALIGNMENT_LEFT
-      layout.anchorX = 0;
+      layout.originX = 0;
       break;
   }
 

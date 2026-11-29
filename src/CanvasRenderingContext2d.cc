@@ -2447,8 +2447,8 @@ Context2d::paintText(const Napi::CallbackInfo& info, bool stroke) {
     textLength
   );
 
-  double x = args[0] - layout.anchorX;
-  double y = args[1] + layout.anchorY;
+  double x = args[0] - layout.originX;
+  double y = args[1] + layout.originY;
 
   if (argsNum == 3) {
     if (args[2] <= 0) return;
@@ -2722,19 +2722,19 @@ Context2d::MeasureText(const Napi::CallbackInfo& info) {
   // convert to whatwg-specified box with an anchor:
   // - ascent and descent increasing means going from anchor outwards
   // - left and right increasing means going from anchor outwards
-  actualBoundingBoxLeft = layout.anchorX - actualBoundingBoxLeft;
-  actualBoundingBoxRight = actualBoundingBoxRight - layout.anchorX;
-  actualBoundingBoxAscent = actualBoundingBoxAscent - layout.anchorY;
-  actualBoundingBoxDescent = layout.anchorY + actualBoundingBoxDescent;
+  actualBoundingBoxLeft = layout.originX - actualBoundingBoxLeft;
+  actualBoundingBoxRight = actualBoundingBoxRight - layout.originX;
+  actualBoundingBoxAscent = actualBoundingBoxAscent - layout.originY;
+  actualBoundingBoxDescent = layout.originY + actualBoundingBoxDescent;
 
   obj.Set("width", Napi::Number::New(env, ax));
   obj.Set("actualBoundingBoxLeft", Napi::Number::New(env, actualBoundingBoxLeft));
   obj.Set("actualBoundingBoxRight", Napi::Number::New(env, actualBoundingBoxRight));
   obj.Set("actualBoundingBoxAscent", Napi::Number::New(env, actualBoundingBoxAscent));
   obj.Set("actualBoundingBoxDescent", Napi::Number::New(env, actualBoundingBoxDescent));
-  obj.Set("emHeightAscent", Napi::Number::New(env, layout.anchorY + layout.metrics.central + fontSize / 2));
-  obj.Set("emHeightDescent", Napi::Number::New(env, layout.anchorY + layout.metrics.central - fontSize / 2));
-  obj.Set("alphabeticBaseline", Napi::Number::New(env, -layout.anchorY));
+  obj.Set("emHeightAscent", Napi::Number::New(env, layout.originY + layout.metrics.central + fontSize / 2));
+  obj.Set("emHeightDescent", Napi::Number::New(env, layout.originY + layout.metrics.central - fontSize / 2));
+  obj.Set("alphabeticBaseline", Napi::Number::New(env, -layout.originY));
 
   return obj;
 }
