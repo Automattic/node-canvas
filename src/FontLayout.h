@@ -60,9 +60,9 @@ struct FontMetrics {
 struct TextLayout {
   std::vector<GlyphRun> runs;
   // Increasing values move from the first glyph to the right (always positive)
-  double anchorX;
+  double originX;
   // Increasing values move from the baseline up (can be negative)
-  double anchorY;
+  double originY;
   FontMetrics metrics{0, 0, 0, 0, 0};
   double width;
 };
