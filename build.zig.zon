@@ -8,7 +8,7 @@
     // Everything else goes here so it's easier to share dependencies and ensure
     // we don't build duplicate versions. Generally build.zig[.zon] files should
     // be vendored so we can simplify them and have control over upgrades and
-    // things like -fPIC. Exceptions should (and are) justified below
+    // things like -fPIC. Exceptions should be (and are) justified below
     .dependencies = .{
         // Simple and general enough to use the canonical URL
         .node_api = .{
@@ -31,6 +31,6 @@
         .sheenbidi = .{ .path = "./pkg/sheenbidi" },
         .harfbuzz = .{ .path = "./pkg/harfbuzz" },
         .freetype = .{ .path = "./pkg/freetype" },
-        .lunasvg = .{ .path = "./pkg/lunasvg" }
+        .lunasvg = .{ .path = "./pkg/lunasvg" },
     },
 }
