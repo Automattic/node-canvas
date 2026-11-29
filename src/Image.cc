@@ -2,6 +2,7 @@
 
 #include "Image.h"
 #include "InstanceData.h"
+#include "FontLayout.h"
 
 #include "bmp/BMPParser.h"
 #include "Canvas.h"
@@ -9,6 +10,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <sys/stat.h>
+#include <cairo-ft.h>
 
 /* Cairo limit:
   * https://lists.cairographics.org/archives/cairo/2010-December/021422.html
@@ -1218,19 +1220,153 @@ ImageSurface::rotatePixels(uint8_t* pixels, int width, int height, int channels,
   }
 }
 
+static cairo_surface_t*
+lunasvg_decoder(void*, char* data, int length) {
+  ImageSurface bitmap(std::nullopt);
+  bitmap.loadFromBuffer((uint8_t*)data, length);
+  return bitmap.transferSurface();
+}
+
+static lunasvg::FontFace
+lunasvg_retriever(
+  void* closure,
+  const std::string& family,
+  bool bold,
+  bool italic
+) {
+  Napi::Env* env = (Napi::Env*)closure;
+  lunasvg::FontFace face;
+
+  if (!env) return face;
+
+  InstanceData* data = env->GetInstanceData<InstanceData>();
+
+  std::vector<std::string> fallbacks;
+  data->fontManager.populateFallbackFonts(fallbacks, SCRIPT_LATIN);
+
+  FontProperties properties;
+  properties.families.push_back(family);
+  if (bold) properties.weight = 700;
+  if (italic) properties.style = FontStyle::Italic;
+  std::vector<FontDescriptor*> matches = data->fontManager.query(
+      properties,
+      data->cppFontSet,
+      fallbacks
+  );
+
+  if (matches.size() > 0) {
+    FontDescriptor* first = matches[0];
+    first->load(data->ft());
+    if (first->hbfont) {
+      hb_font_t* hbfont = first->hbfont.get();
+      hb_position_t position;
+      hb_ot_metrics_get_position_with_fallback(hbfont, HB_OT_METRICS_TAG_HORIZONTAL_ASCENDER, &position);
+      face.m_ascent = position;
+      hb_ot_metrics_get_position_with_fallback(hbfont, HB_OT_METRICS_TAG_HORIZONTAL_DESCENDER, &position);
+      face.m_descent = position;
+      hb_ot_metrics_get_position_with_fallback(hbfont, HB_OT_METRICS_TAG_HORIZONTAL_LINE_GAP, &position);
+      face.m_lineGap = position;
+      hb_ot_metrics_get_position_with_fallback(hbfont, HB_OT_METRICS_TAG_X_HEIGHT, &position);
+      face.m_xHeight = position;
+    }
+  }
+
+  return face;
+}
+
+static FontProperties
+lunasvg_font_to_properties(const lunasvg::Font& font) {
+  FontProperties properties;
+  properties.size = font.m_size;
+  properties.weight = font.m_bold ? 700 : 400;
+  properties.style = font.m_italic ? FontStyle::Italic : FontStyle::Normal;
+  properties.families = font.m_families;
+  return properties;
+}
+
+static double
+lunasvg_measurer(
+  void* closure,
+  const std::u32string_view text,
+  const lunasvg::Font& font
+) {
+  Napi::Env* env = (Napi::Env*)closure;
+
+  if (!env) return 0.0;
+
+  InstanceData* data = env->GetInstanceData<InstanceData>();
+
+  std::u32string text_copy(text);
+
+  TextLayout layout = layoutText<char32_t>(
+    data,
+    "en-US",
+    "ltr",
+    lunasvg_font_to_properties(font),
+    TEXT_BASELINE_ALPHABETIC,
+    TEXT_ALIGNMENT_LEFT,
+    text_copy.data(),
+    text_copy.size()
+  );
+
+  return layout.width;
+}
+
+static void
+lunasvg_painter(
+  void* closure,
+  cairo_t* cr,
+  const std::u32string_view text,
+  const lunasvg::Font& font,
+  float strokeWidth
+) {
+  Napi::Env* env = (Napi::Env*)closure;
+
+  if (!env) return;
+
+  InstanceData* data = env->GetInstanceData<InstanceData>();
+
+  std::u32string text_copy(text);
+
+  TextLayout layout = layoutText<char32_t>(
+    data,
+    "en-US",
+    "ltr",
+    lunasvg_font_to_properties(font),
+    TEXT_BASELINE_ALPHABETIC,
+    TEXT_ALIGNMENT_LEFT,
+    text_copy.data(),
+    text_copy.size()
+  );
+
+  paintLayout(cr, layout, [cr, strokeWidth](cairo_glyph_t* glyphs, size_t num_glyphs) {
+    if (strokeWidth > 0) {
+      cairo_glyph_path(cr, glyphs, num_glyphs);
+    } else {
+      cairo_show_glyphs(cr, glyphs, num_glyphs);
+    }
+  });
+
+  if (strokeWidth < 0) {
+    cairo_fill(cr);
+  } else {
+    cairo_stroke(cr);
+  }
+}
+
 /*
  * Load SVG from buffer
  */
 
 cairo_status_t
 ImageSurface::loadSVGFromBuffer(uint8_t *buf, unsigned len) {
-  lunasvg::GraphicsCallbacks callbacks;
-
-  callbacks.setDecoderFn([](char* data, int length) {
-      ImageSurface bitmap(std::nullopt);
-      bitmap.loadFromBuffer((uint8_t*)data, length);
-      return bitmap.transferSurface();
-  });
+  lunasvg::GraphicsCallbacks callbacks = lunasvg::GraphicsCallbacks{
+    .retriever = lunasvg_retriever,
+    .decoder = lunasvg_decoder,
+    .painter = lunasvg_painter,
+    .measurer = lunasvg_measurer,
+    .closure = env ? &*env : nullptr
+  };
 
   svgdoc = lunasvg::Document::loadFromData((char*)buf, len, callbacks);
 

@@ -13,7 +13,7 @@ const os = require('os')
 const { Blob } = require('node:buffer')
 const { URL } = require('node:url')
 
-const { createCanvas, loadImage, Image } = require('../')
+const { createCanvas, loadImage, Image, FontFace, fonts } = require('../')
 
 
 const pngCheckers = path.join(__dirname, '/fixtures/checkers.png')
@@ -574,5 +574,29 @@ describe('Image', function () {
       const actualData = ctx.getImageData(0, 0, img.width, img.height).data
       assert.strictEqual(String(actualData), String(data))
     }
+  })
+
+  describe('SVG', function () {
+    async function isNotEmpty(svg, width, height) {
+      const img = await loadImage(Buffer.from(svg))
+      const canvas = createCanvas(width, height)
+      const ctx = canvas.getContext('2d')
+      ctx.drawImage(img, 0, 0)
+      const { data } = ctx.getImageData(0, 0, width, height)
+      for (let i = 0; i < data.length; i++) {
+        if (data[i] !== 0) return true
+      }
+      return false
+    }
+
+    it('renders <text>', async function () {
+      const svg = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="200" height="100">
+          <text x="10" y="60">Hello</text>
+        </svg>
+      `
+      const notEmpty = await isNotEmpty(svg, 200, 100)
+      assert.ok(notEmpty, `expected text pixels, got empty image`)
+    })
   })
 })

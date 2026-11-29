@@ -616,6 +616,7 @@ layoutText(
   std::sort(layout.runs.begin(), layout.runs.end(), compareGlyphRunTextPosition);
   orderRunsPhysically(layout.runs);
 
+  layout.fontSize = fontSize;
   layout.originY = getBaselineAdjustment(baseline, layout.metrics, fontSize);
 
   layout.width = 0;
@@ -679,3 +680,45 @@ layoutText<char8_t>(
   char8_t*,
   size_t
 );
+
+void
+paintLayout(
+  cairo_t* cr,
+  const TextLayout& layout,
+  std::function<void(cairo_glyph_t*, size_t)> paintFunc
+) {
+  constexpr size_t CR_GLYPH_BUF_SIZE = 1024;
+  cairo_glyph_t glyphs[CR_GLYPH_BUF_SIZE];
+  double toPx = layout.fontSize / 1000;
+
+  double x = layout.originX;
+  double y = layout.originY;
+
+  cairo_set_font_size(cr, layout.fontSize);
+
+  for (const GlyphRun& run : layout.runs) {
+    cairo_font_face_t* crface = cairo_ft_font_face_create_for_ft_face(run.face->ftface.get(), 0);
+    cairo_set_font_face(cr, crface);
+
+    size_t hbGlyphIndex = 0;
+    while (hbGlyphIndex < run.glyphs.size()) {
+      size_t crGlyphIndex = 0;
+
+      while (crGlyphIndex < CR_GLYPH_BUF_SIZE && hbGlyphIndex < run.glyphs.size()) {
+        glyphs[crGlyphIndex].index = run.glyphs[hbGlyphIndex].id;
+        glyphs[crGlyphIndex].x = x + run.glyphs[hbGlyphIndex].x_offset * toPx;
+        glyphs[crGlyphIndex].y = y + run.glyphs[hbGlyphIndex].y_offset * toPx;
+        x += run.glyphs[hbGlyphIndex].x_advance * toPx;
+        y += run.glyphs[hbGlyphIndex].y_advance * toPx;
+
+        hbGlyphIndex += 1;
+        crGlyphIndex += 1;
+      }
+
+      paintFunc(glyphs, crGlyphIndex);
+    }
+
+    cairo_set_font_face(cr, nullptr);
+    cairo_font_face_destroy(crface);
+  }
+}

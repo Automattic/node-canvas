@@ -5,6 +5,7 @@
 #include <vector>
 #include <hb.h>
 #include <hb-ot.h>
+#include <cairo-ft.h>
 
 #include "InstanceData.h"
 #include "Font.h"
@@ -77,12 +78,19 @@ flushSegment(
 
 struct TextLayout {
   std::vector<GlyphRun> runs;
+  // Before painting, originX represents the origin relative to the leftmost glyph.
+  // (for example, if the text was centered, it would be the middle of the glyphs).
   // Increasing values move from the first glyph to the right (always positive)
+  // During painting, originX represents the paint position of the leftmost glyph.
   double originX;
+  // Before painting, originY represents the origin relative to the alphabetic baseline.
+  // (for example, if the text is top-aligned, it would equal the ascender length)
   // Increasing values move from the baseline up (can be negative)
+  // During painting, originY represents the paint position of the alphabetic baseline.
   double originY;
   FontMetrics metrics{0, 0, 0, 0, 0};
   double width;
+  double fontSize;
 };
 
 template<typename CharT>
@@ -96,4 +104,11 @@ layoutText(
   text_align_t alignment,
   CharT* textBuffer,
   size_t textLength
+);
+
+void
+paintLayout(
+  cairo_t* cr,
+  const TextLayout& layout,
+  std::function<void(cairo_glyph_t*, size_t)> paintFunc
 );

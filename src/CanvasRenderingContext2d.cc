@@ -2447,8 +2447,8 @@ Context2d::paintText(const Napi::CallbackInfo& info, bool stroke) {
     textLength
   );
 
-  double x = args[0] - layout.originX;
-  double y = args[1] + layout.originY;
+  layout.originX = args[0] - layout.originX;
+  layout.originY = args[1] + layout.originY;
 
   if (argsNum == 3) {
     if (args[2] <= 0) return;
@@ -2457,35 +2457,9 @@ Context2d::paintText(const Napi::CallbackInfo& info, bool stroke) {
     cairo_scale(context(), scaled_by, 1);
   }
 
-  double fontSize = state->fontProperties.size;
-  double toPx = fontSize / 1000;
-  cairo_set_font_size(context(), fontSize);
-
-  for (GlyphRun& run : layout.runs) {
-    cairo_font_face_t* crface = cairo_ft_font_face_create_for_ft_face(run.face->ftface.get(), 0);
-    cairo_set_font_face(context(), crface);
-
-    size_t hbGlyphIndex = 0;
-    while (hbGlyphIndex < run.glyphs.size()) {
-      size_t crGlyphIndex = 0;
-
-      while (crGlyphIndex < CR_GLYPH_BUF_SIZE && hbGlyphIndex < run.glyphs.size()) {
-        glyphs[crGlyphIndex].index = run.glyphs[hbGlyphIndex].id;
-        glyphs[crGlyphIndex].x = x + run.glyphs[hbGlyphIndex].x_offset * toPx;
-        glyphs[crGlyphIndex].y = y + run.glyphs[hbGlyphIndex].y_offset * toPx;
-        x += run.glyphs[hbGlyphIndex].x_advance * toPx;
-        y += run.glyphs[hbGlyphIndex].y_advance * toPx;
-
-        hbGlyphIndex += 1;
-        crGlyphIndex += 1;
-      }
-
-      paintGlyphs(glyphs, crGlyphIndex, stroke);
-    }
-
-    cairo_set_font_face(context(), nullptr);
-    cairo_font_face_destroy(crface);
-  }
+  paintLayout(context(), layout, [this, stroke](cairo_glyph_t* glyphs, size_t num_glyphs) {
+    paintGlyphs(glyphs, num_glyphs, stroke);
+  });
 
   if (argsNum == 3) {
     cairo_restore(context());

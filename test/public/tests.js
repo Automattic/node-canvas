@@ -2845,3 +2845,18 @@ tests['scaling SVGs'] = function (ctx, done) {
     </svg>
   `)
 }
+
+tests['SVG text'] = function (ctx, done) {
+  const img = new Image()
+
+  img.onload = function () {
+    ctx.drawImage(img, 0, 0)
+    done()
+  }
+
+  img.src = 'data:image/svg+xml;base64,' + btoa(`
+    <svg xmlns="http://www.w3.org/2000/svg" width="200" height="100">
+      <text x="10" y="60" font-family="Arial" font-size="40" font-weight="bold">Hello</text>
+    </svg>
+  `)
+}
