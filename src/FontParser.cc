@@ -186,8 +186,12 @@ done:
   }
 
   std::string number_str(input_.substr(start, position_ - start));
-  double value = std::stod(number_str);
-  return Token(Token::Type::Number, value);
+  try {
+    double value = std::stod(number_str);
+    return Token(Token::Type::Number, value);
+  } catch (std::exception&) {
+    return Token(Token::Type::Invalid);
+  }
 }
 
 // Note that identifiers are always lower-case. This helps us make easier/more

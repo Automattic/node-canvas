@@ -96,7 +96,10 @@ const tests = [
   '1px \\10abcde',
   {size: 1, families: [String.fromCodePoint(parseInt('10abcd', 16)) + 'e']},
   '3E+2 1e-1px yay',
-  {weight: 300, size: 0.1, families: ['yay']}
+  {weight: 300, size: 0.1, families: ['yay']},
+  // https://github.com/Automattic/node-canvas/security/advisories/GHSA-79f2-v2cr-r237
+  '9e999px Arial',
+  undefined,
 ];
 
 describe('Font parser', function () {
