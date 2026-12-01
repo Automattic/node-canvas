@@ -63,12 +63,12 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .pie = true,
     }).artifact("libjpeg_turbo");
-    
+
     const giflib = b.dependency("giflib", .{
         .target = target,
         .optimize = optimize,
     }).artifact("giflib");
-    
+
     const libpng = b.dependency("libpng", .{
         .target = target,
         .optimize = optimize,
@@ -103,24 +103,24 @@ pub fn build(b: *std.Build) void {
             .root_source_file = b.path("src/unicode.zig"),
             .link_libc = true,
             .pic = true,
-        })
+        }),
     });
 
     unicode.root_module.addImport("Scripts", zg.module("Scripts"));
     unicode.root_module.addImport("Graphemes", zg.module("Graphemes"));
 
     const canvas = b.addLibrary(.{
-      .name = "canvas",
-      .linkage = .dynamic,
-      .root_module = b.createModule(.{
-        .target = target,
-        .optimize = optimize,
-        .pic = true,
-        .link_libc = true,
-        .link_libcpp = true,
-      })
+        .name = "canvas",
+        .linkage = .dynamic,
+        .root_module = b.createModule(.{
+            .target = target,
+            .optimize = optimize,
+            .pic = true,
+            .link_libc = true,
+            .link_libcpp = true,
+        }),
     });
-    
+
     const node_api = b.dependency("node_api", .{
         .target = target,
         .optimize = optimize,
@@ -148,8 +148,8 @@ pub fn build(b: *std.Build) void {
             "src/FontFace.cc",
             "src/FontFaceSet.cc",
             "src/FontParser.cc",
-            "src/FontLayout.cc"
-        } ,
+            "src/FontLayout.cc",
+        },
         .flags = &.{
             "-DNAPI_DISABLE_CPP_EXCEPTIONS",
             "-DNODE_ADDON_API_ENABLE_MAYBE",
@@ -160,7 +160,7 @@ pub fn build(b: *std.Build) void {
             "-fno-c++-static-destructors",
             if (target.result.os.tag == .windows) "-DCAIRO_WIN32_STATIC_BUILD" else "",
             "-DLUNASVG_BUILD_STATIC",
-        }
+        },
     });
 
     canvas.linker_allow_shlib_undefined = true;
