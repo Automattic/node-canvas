@@ -14,7 +14,7 @@ pub fn build(b: *std.Build) !void {
             .link_libc = true,
             .link_libcpp = true,
             .pic = true,
-        })
+        }),
     });
 
     harfbuzz.root_module.addCSourceFile(.{

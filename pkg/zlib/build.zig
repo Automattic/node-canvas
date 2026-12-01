@@ -37,7 +37,7 @@ pub fn build(b: *std.Build) void {
             "-DHAVE_STDINT_H",
             "-DHAVE_STDDEF_H",
             "-DZ_HAVE_UNISTD_H",
-        }
+        },
     });
     lib.installHeadersDirectory(upstream.path(""), "", .{
         .include_extensions = &.{

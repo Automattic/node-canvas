@@ -12,7 +12,7 @@ pub fn build(b: *std.Build) !void {
             .optimize = optimize,
             .pic = true,
             .link_libc = true,
-        })
+        }),
     });
 
     const upstream = b.dependency("lunasvg", .{});
@@ -34,7 +34,7 @@ pub fn build(b: *std.Build) !void {
             "plutovg/source/plutovg-surface.c",
             "plutovg/source/plutovg-ft-math.c",
             "plutovg/source/plutovg-ft-raster.c",
-            "plutovg/source/plutovg-ft-stroker.c"
+            "plutovg/source/plutovg-ft-stroker.c",
         },
         .flags = &.{
             "-D_FILE_OFFSET_BITS=64",
@@ -45,7 +45,7 @@ pub fn build(b: *std.Build) !void {
             "-DPLUTOVG_BUILD_STATIC",
             "-DHAVE_THREADS_H",
             "-fvisibility=hidden",
-        }
+        },
     });
 
     plutovg.root_module.addIncludePath(upstream.path("plutovg/include"));
@@ -65,7 +65,7 @@ pub fn build(b: *std.Build) !void {
             .pic = true,
             .link_libc = true,
             .link_libcpp = true,
-        })
+        }),
     });
 
     lunasvg.root_module.addCSourceFiles(.{
@@ -80,7 +80,7 @@ pub fn build(b: *std.Build) !void {
             "source/svgproperty.cpp",
             "source/svglayoutstate.cpp",
             "source/svgrenderstate.cpp",
-            "source/svgtextelement.cpp"
+            "source/svgtextelement.cpp",
         },
         .flags = &.{
             "-D_GLIBCXX_ASSERTIONS=1",
@@ -95,7 +95,7 @@ pub fn build(b: *std.Build) !void {
             // dlclose gets called on the addon
             // https://maskray.me/blog/2024-03-17-c++-exit-time-destructors
             "-fno-c++-static-destructors",
-        }
+        },
     });
 
     // strip out anything we didn't use

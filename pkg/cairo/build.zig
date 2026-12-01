@@ -146,8 +146,8 @@ pub fn build(b: *std.Build) !void {
     lib.root_module.linkSystemLibrary("m", .{});
 
     const zlib = b.dependency("zlib", .{
-            .target = target,
-            .optimize = optimize,
+        .target = target,
+        .optimize = optimize,
     });
 
     lib.root_module.linkLibrary(zlib.artifact("z"));

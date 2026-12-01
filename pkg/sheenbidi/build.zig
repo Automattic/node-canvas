@@ -13,7 +13,7 @@ pub fn build(b: *std.Build) !void {
             .optimize = optimize,
             .pic = true,
             .link_libc = true,
-        })
+        }),
     });
 
     sheenbidi.root_module.addCSourceFile(.{
