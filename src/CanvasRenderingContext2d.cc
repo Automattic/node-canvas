@@ -2386,32 +2386,63 @@ get_text_scale(TextLayout& layout, double maxWidth) {
   }
 }
 
+// HarfBuzz clusters index UTF-16 code units. Cairo counts UTF-8 bytes.
+static void
+showTextGlyphs(cairo_t* cr, Napi::Env env, const char16_t* text, const GlyphRun& run, const cairo_glyph_t* glyphs) {
+  const size_t count = run.glyphs.size();
+  const std::string utf8 = Napi::String::New(env, text + run.start, run.end - run.start).Utf8Value();
+  if (env.IsExceptionPending()) return;
+
+  std::vector<cairo_text_cluster_t> clusters;
+  size_t byte = 0, codeUnit = run.start;
+  for (size_t i = 0; i < count;) {
+    const size_t first = i++;
+    while (i < count && run.glyphs[i].cluster == run.glyphs[first].cluster) ++i;
+    const size_t end = i == count ? run.end : run.glyphs[i].cluster;
+    const size_t firstByte = byte;
+    while (codeUnit < end && byte < utf8.size()) {
+      // Four-byte UTF-8 sequences correspond to surrogate pairs in UTF-16.
+      codeUnit += static_cast<unsigned char>(utf8[byte]) >= 0xf0 ? 2 : 1;
+      ++byte;
+      while (byte < utf8.size() && (utf8[byte] & 0xc0) == 0x80) ++byte;
+    }
+    clusters.push_back({static_cast<int>(byte - firstByte), static_cast<int>(i - first)});
+  }
+
+  cairo_show_text_glyphs(cr, utf8.data(), utf8.size(), glyphs, count,
+    clusters.data(), clusters.size(), cairo_text_cluster_flags_t(0));
+}
+
 inline void
 Context2d::paintGlyphs(
   cairo_glyph_t* glyphs,
   size_t numGlyphs,
-  bool stroke
+  bool stroke,
+  const GlyphRun* textRun
 ) {
   if (stroke) {
     savePath();
     cairo_glyph_path(context(), glyphs, numGlyphs);
     this->stroke();
     restorePath();
-  } else if (hasShadow()) {
+    return;
+  }
+
+  const bool shadowed = hasShadow();
+  if (shadowed) {
     savePath();
     cairo_glyph_path(context(), glyphs, numGlyphs);
-    bool needsRestore = setFillSource();
-    shadow(cairo_fill);
-    // TODO: use cairo_show_text_glyphs!
-    cairo_show_glyphs(context(), glyphs, numGlyphs);
-    if (needsRestore) cairo_restore(context());
-    restorePath();
-  } else {
-    bool needsRestore = setFillSource();
-    // TODO: use cairo_show_text_glyphs!
-    cairo_show_glyphs(context(), glyphs, numGlyphs);
-    if (needsRestore) cairo_restore(context());
   }
+
+  bool needsRestore = setFillSource();
+  if (shadowed) shadow(cairo_fill);
+  if (textRun) {
+    showTextGlyphs(context(), env, textBuffer, *textRun, glyphs);
+  } else {
+    cairo_show_glyphs(context(), glyphs, numGlyphs);
+  }
+  if (needsRestore) cairo_restore(context());
+  if (shadowed) restorePath();
 }
 
 void
@@ -2434,7 +2465,9 @@ Context2d::paintText(const Napi::CallbackInfo& info, bool stroke) {
   InstanceData* data = env.GetInstanceData<InstanceData>();
 
   constexpr size_t CR_GLYPH_BUF_SIZE = 1024;
-  cairo_glyph_t glyphs[CR_GLYPH_BUF_SIZE];
+  cairo_glyph_t glyphBuffer[CR_GLYPH_BUF_SIZE];
+  std::vector<cairo_glyph_t> longRunBuffer;
+  const bool embedText = !stroke && cairo_surface_has_show_text_glyphs(cairo_get_target(context()));
 
   TextLayout layout = layoutText(textBuffer, textLength, state, data);
   double x = args[0] - layout.anchorX;
@@ -2462,11 +2495,24 @@ Context2d::paintText(const Napi::CallbackInfo& info, bool stroke) {
     cairo_get_font_matrix(context(), &m);
     if (m.xx != fontSize) cairo_set_font_size(context(), fontSize);
 
+    // Cairo paints color glyphs as images. Keep the existing glyph order for
+    // backwards runs so PDF readers can select right-to-left text correctly.
+    const bool useClusters = embedText && !(run.level & 1) && !FT_HAS_COLOR(run.face->ftface.get());
+    const GlyphRun* textRun = useClusters ? &run : nullptr;
+    // The normal buffer boundary can fall inside a multi-glyph cluster.
+    cairo_glyph_t* glyphs = glyphBuffer;
+    size_t capacity = CR_GLYPH_BUF_SIZE;
+    if (useClusters && run.glyphs.size() > capacity) {
+      longRunBuffer.resize(run.glyphs.size());
+      glyphs = longRunBuffer.data();
+      capacity = longRunBuffer.size();
+    }
+
     size_t hbGlyphIndex = 0;
     while (hbGlyphIndex < run.glyphs.size()) {
       size_t crGlyphIndex = 0;
 
-      while (crGlyphIndex < CR_GLYPH_BUF_SIZE && hbGlyphIndex < run.glyphs.size()) {
+      while (crGlyphIndex < capacity && hbGlyphIndex < run.glyphs.size()) {
         glyphs[crGlyphIndex].index = run.glyphs[hbGlyphIndex].id;
         glyphs[crGlyphIndex].x = x + run.glyphs[hbGlyphIndex].x_offset * toPx;
         glyphs[crGlyphIndex].y = y + run.glyphs[hbGlyphIndex].y_offset * toPx;
@@ -2477,7 +2523,7 @@ Context2d::paintText(const Napi::CallbackInfo& info, bool stroke) {
         crGlyphIndex += 1;
       }
 
-      paintGlyphs(glyphs, crGlyphIndex, stroke);
+      paintGlyphs(glyphs, crGlyphIndex, stroke, textRun);
     }
 
     cairo_set_font_face(context(), nullptr);

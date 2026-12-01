@@ -78,6 +78,8 @@ typedef struct {
   float height;
 } float_rectangle;
 
+struct GlyphRun;
+
 class Context2d : public Napi::ObjectWrap<Context2d> {
   public:
     std::stack<canvas_state_t> states;
@@ -199,7 +201,7 @@ class Context2d : public Napi::ObjectWrap<Context2d> {
     Napi::Value get_current_transform();
     void _setFillColor(Napi::Value arg);
     void _setStrokeColor(Napi::Value arg);
-    inline void paintGlyphs(cairo_glyph_t* glyphs, size_t numGlyphs, bool stroke);
+    inline void paintGlyphs(cairo_glyph_t* glyphs, size_t numGlyphs, bool stroke, const GlyphRun* textRun);
     void paintText(const Napi::CallbackInfo&, bool);
     text_align_t resolveTextAlignment();
     Canvas *_canvas;

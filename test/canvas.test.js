@@ -25,6 +25,23 @@ function assertApprox(actual, expected, tol) {
     "Expected " + actual + " to be " + expected + " +/- " + tol);
 }
 
+function pdfStreamContents (pdf) {
+  const zlib = require('zlib')
+  const pdfStr = pdf.toString('latin1')
+  const streamRegex = /stream\r?\n([\s\S]*?)\r?\nendstream/g
+  let match
+  let allContent = ''
+  while ((match = streamRegex.exec(pdfStr)) !== null) {
+    try {
+      const compressed = Buffer.from(match[1], 'latin1')
+      allContent += zlib.inflateSync(compressed).toString()
+    } catch (e) {
+      // Some streams may not be zlib-compressed
+    }
+  }
+  return allContent
+}
+
 describe('Canvas', function () {
   // Run with --expose-gc and uncomment this line to help find memory problems:
   // afterEach(gc);
@@ -2339,8 +2356,31 @@ describe('Canvas', function () {
     })
   })
 
+  describe('PDF text clusters', function () {
+    const arimo = new FontFace('Arimo', path.join(__dirname, 'fixtures/Arimo-Regular.ttf'))
+
+    before(function () { fonts.add(arimo) })
+    after(function () { fonts.delete(arimo) })
+
+    function drawText (text) {
+      const canvas = createCanvas(14000, 40, 'pdf')
+      const ctx = canvas.getContext('2d')
+      ctx.font = '12px Arimo'
+      ctx.fillText(text, 2, 20)
+      return pdfStreamContents(canvas.toBuffer())
+    }
+
+    it('preserves the source letters of a composed glyph', function () {
+      assert.match(drawText('Cafe\u0301'), /<(?:feff)?00650301>/i)
+    })
+
+    it('preserves a cluster spanning the glyph buffer boundary', function () {
+      const text = 'a'.repeat(1023) + 'e\u0301\u0327' + 'b'
+      assert.match(drawText(text), /<(?:feff)?006503010327>/i)
+    })
+  })
+
   it('PDF does not lose page content when setting width/height after addPage (#2538)', function () {
-    const zlib = require('zlib')
     const canvas = createCanvas(100, 100, 'pdf')
     const ctx = canvas.getContext('2d')
 
@@ -2365,18 +2405,7 @@ describe('Canvas', function () {
     const pdf = canvas.toBuffer()
 
     // Parse PDF streams to verify page 1 content is preserved
-    const pdfStr = pdf.toString('latin1')
-    const streamRegex = /stream\r?\n([\s\S]*?)\r?\nendstream/g
-    let match
-    let allContent = ''
-    while ((match = streamRegex.exec(pdfStr)) !== null) {
-      try {
-        const compressed = Buffer.from(match[1], 'latin1')
-        allContent += zlib.inflateSync(compressed).toString()
-      } catch (e) {
-        // Some streams may not be zlib-compressed
-      }
-    }
+    const allContent = pdfStreamContents(pdf)
 
     // 85/255 ≈ 0.333333 - page 1 fill color
     // 170/255 ≈ 0.666667 - page 2 fill color, erased
