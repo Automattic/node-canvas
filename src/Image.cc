@@ -397,6 +397,7 @@ ImageSurface::loadGIFFromBuffer(uint8_t *buf, unsigned len) {
     : gif->SColorMap;
 
   if (colormap == nullptr) {
+    delete[] data;
     GIF_CLOSE_FILE(gif);
     return CAIRO_STATUS_READ_ERROR;
   }
