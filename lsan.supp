@@ -1,0 +1,5 @@
+# FcInit ensures a global allocation for the "default" configuration. We want
+# all threads to use the same default configuration for speed and simplicity.
+leak:FcInit
+# OpenSSL seems to do one-time global allocations. I don't know much about this.
+leak:OPENSSL_init_crypto
