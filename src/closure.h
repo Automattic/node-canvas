@@ -39,6 +39,7 @@ struct Closure {
   }
 
   Closure(Canvas* canvas) : canvas(canvas) {};
+  virtual ~Closure() = default;
 };
 
 struct PdfSvgClosure : Closure {
