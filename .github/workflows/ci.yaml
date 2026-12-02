@@ -75,3 +75,21 @@ jobs:
         run: npm run lint
       - name: Lint Types
         run: npm run tsd
+
+  ASan:
+    name: Test with ASAN on Linux
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26.7.0
+      - uses: actions/checkout@v4
+      - uses: mlugg/setup-zig@v2
+      - name: Install
+        run: npm install --force # https://github.com/npm/cli/issues/6138
+      - name: Build with ASan
+        run: zig build -Dasan
+      - name: Test with ASan
+        env:
+          LSAN_OPTIONS: "suppressions=lsan.supp"
+        run: LD_PRELOAD=$(gcc -print-file-name=libasan.so) node node_modules/.bin/mocha test/*.test.js

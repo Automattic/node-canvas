@@ -53,6 +53,8 @@ fn outputPath(target: std.Build.ResolvedTarget) []const u8 {
 pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
+    const asan = b.option(bool, "asan", "Build with ASAN") orelse false;
+
     const cairo = b.dependency("cairo", .{
         .target = target,
         .optimize = optimize,
@@ -159,6 +161,7 @@ pub fn build(b: *std.Build) void {
             // https://maskray.me/blog/2024-03-17-c++-exit-time-destructors
             "-fno-c++-static-destructors",
             if (target.result.os.tag == .windows) "-DCAIRO_WIN32_STATIC_BUILD" else "",
+            if (asan) "-fsanitize=address" else "",
             "-DLUNASVG_BUILD_STATIC",
             "-Werror=unreachable-code-aggressive",
         },
