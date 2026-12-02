@@ -602,7 +602,6 @@ void ImageSurface::jpegToARGB(jpeg_decompress_struct* args, uint8_t* data, uint8
 cairo_status_t
 ImageSurface::decodeJPEGIntoSurface(jpeg_decompress_struct *args, Orientation orientation) {
   const int channels = 4;
-  cairo_status_t status = CAIRO_STATUS_SUCCESS;
 
   uint8_t *data = new (std::nothrow) uint8_t[naturalWidth * naturalHeight * channels];
   if (!data) {
@@ -646,28 +645,20 @@ ImageSurface::decodeJPEGIntoSurface(jpeg_decompress_struct *args, Orientation or
       });
       break;
     default:
+      delete[] src;
+      delete[] data;
+      jpeg_destroy_decompress(args);
       this->errorInfo.set("Unsupported JPEG encoding");
-      status = CAIRO_STATUS_READ_ERROR;
-      break;
+      return CAIRO_STATUS_READ_ERROR;
   }
+
+  delete[] src;
+  jpeg_finish_decompress(args);
+  jpeg_destroy_decompress(args);
 
   updateDimensionsForOrientation(orientation);
 
-  if (!status) {
-    _surface = cairo_image_surface_create_for_data(
-        data
-      , CAIRO_FORMAT_ARGB32
-      , naturalWidth
-      , naturalHeight
-      , cairo_format_stride_for_width(CAIRO_FORMAT_ARGB32, naturalWidth));
-  }
-
-  jpeg_finish_decompress(args);
-  jpeg_destroy_decompress(args);
-  if (!status) status = cairo_surface_status(_surface);
-  if (!status) status = rotatePixels(data, naturalWidth, naturalHeight, channels, orientation);
-
-  delete[] src;
+  cairo_status_t status = rotatePixels(data, naturalWidth, naturalHeight, channels, orientation);
 
   if (status) {
     delete[] data;
@@ -675,8 +666,15 @@ ImageSurface::decodeJPEGIntoSurface(jpeg_decompress_struct *args, Orientation or
   }
 
   _data = data;
+  _surface = cairo_image_surface_create_for_data(
+    data,
+    CAIRO_FORMAT_ARGB32,
+    naturalWidth,
+    naturalHeight,
+    cairo_format_stride_for_width(CAIRO_FORMAT_ARGB32, naturalWidth)
+  );
 
-  return CAIRO_STATUS_SUCCESS;
+  return cairo_surface_status(_surface);
 }
 
 /*
