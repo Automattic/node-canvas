@@ -145,9 +145,7 @@ cairo_status_t
 ImageSurface::loadPNGFromBuffer(uint8_t *buf) {
   read_closure_t closure{ env, 0, buf };
   _surface = cairo_image_surface_create_from_png_stream(readPNG, &closure);
-  cairo_status_t status = cairo_surface_status(_surface);
-  if (status) return status;
-  return CAIRO_STATUS_SUCCESS;
+  return cairo_surface_status(_surface);
 }
 
 /*
