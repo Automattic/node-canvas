@@ -47,4 +47,5 @@ EncodingWorker::OnWorkComplete(Napi::Env env, napi_status status) {
 
   closure->canvas->Unref();
   delete closure;
+  delete this;
 }
