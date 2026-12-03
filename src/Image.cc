@@ -1182,16 +1182,16 @@ Image::loadJPEG(FILE *stream) {
 
 Image::Orientation
 Image::getExifOrientation(Reader& jpeg) {
-  static const char kJpegStartOfImage = (char)0xd8;
-  static const char kJpegStartOfFrameBaseline = (char)0xc0;
-  static const char kJpegStartOfFrameProgressive = (char)0xc2;
-  static const char kJpegHuffmanTable = (char)0xc4;
-  static const char kJpegQuantizationTable = (char)0xdb;
-  static const char kJpegRestartInterval = (char)0xdd;
-  static const char kJpegComment = (char)0xfe;
-  static const char kJpegStartOfScan = (char)0xda;
-  static const char kJpegApp0 = (char)0xe0;
-  static const char kJpegApp1 = (char)0xe1;
+  static const uint8_t kJpegStartOfImage{0xd8};
+  static const uint8_t kJpegStartOfFrameBaseline{0xc0};
+  static const uint8_t kJpegStartOfFrameProgressive{0xc2};
+  static const uint8_t kJpegHuffmanTable{0xc4};
+  static const uint8_t kJpegQuantizationTable{0xdb};
+  static const uint8_t kJpegRestartInterval{0xdd};
+  static const uint8_t kJpegComment{0xfe};
+  static const uint8_t kJpegStartOfScan{0xda};
+  static const uint8_t kJpegApp0{0xe0};
+  static const uint8_t kJpegApp1{0xe1};
 
   // Find the Exif tag (if it exists)
   int exif_len = 0;
