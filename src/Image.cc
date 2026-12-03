@@ -1019,7 +1019,7 @@ ImageSurface::getExifOrientation(Reader& jpeg) {
     const bool isLE = (jpeg.getNext() == 'I');
     jpeg.skipBytes(3);  // +1 for the other I/M, +2 for 0x002a
 
-    auto readUint16Little = [](Reader &jpeg) -> uint32_t {
+    auto readUint16Little = [](Reader &jpeg) -> uint16_t {
       uint16_t val = uint16_t(jpeg.getNext());
       val |= uint16_t(jpeg.getNext()) << 8;
       return val;
@@ -1031,7 +1031,7 @@ ImageSurface::getExifOrientation(Reader& jpeg) {
       val |= uint32_t(jpeg.getNext()) << 24;
       return val;
     };
-    auto readUint16Big = [](Reader &jpeg) -> uint32_t {
+    auto readUint16Big = [](Reader &jpeg) -> uint16_t {
       uint16_t val = uint16_t(jpeg.getNext()) << 8;
       val |= uint16_t(jpeg.getNext());
       return val;
@@ -1048,7 +1048,7 @@ ImageSurface::getExifOrientation(Reader& jpeg) {
     auto readUint32 = [readUint32Little, readUint32Big, isLE](Reader &jpeg) -> uint32_t {
       return isLE ? readUint32Little(jpeg) : readUint32Big(jpeg);
     };
-    auto readUint16 = [readUint16Little, readUint16Big, isLE](Reader &jpeg) -> uint32_t {
+    auto readUint16 = [readUint16Little, readUint16Big, isLE](Reader &jpeg) -> uint16_t {
       return isLE ? readUint16Little(jpeg) : readUint16Big(jpeg);
     };
     // offset to the IFD0 (offset from beginning of TIFF header, II/MM,
