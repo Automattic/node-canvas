@@ -1014,7 +1014,7 @@ clearMimeData(void *closure) {
  */
 
 cairo_status_t
-Image::assignDataAsMime(uint8_t *data, int len, const char *mime_type) {
+Image::assignDataAsMime(uint8_t *data, unsigned len, const char *mime_type) {
   uint8_t *mime_data = (uint8_t *) malloc(len);
   if (!mime_data) {
     this->errorInfo.set(NULL, "malloc", errno);

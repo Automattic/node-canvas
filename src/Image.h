@@ -93,7 +93,7 @@ class Image : public Napi::ObjectWrap<Image> {
     void jpegToARGB(jpeg_decompress_struct* args, uint8_t* data, uint8_t* src, JPEGDecodeL decode);
     cairo_status_t decodeJPEGIntoSurface(jpeg_decompress_struct *info, Orientation orientation);
     cairo_status_t decodeJPEGBufferIntoMimeSurface(uint8_t *buf, unsigned len);
-    cairo_status_t assignDataAsMime(uint8_t *data, int len, const char *mime_type);
+    cairo_status_t assignDataAsMime(uint8_t *data, unsigned len, const char *mime_type);
 
     class Reader {
     public:
