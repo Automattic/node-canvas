@@ -23,6 +23,27 @@ const jpgFace = path.join(__dirname, '/fixtures/face.jpeg')
 const svgTree = path.join(__dirname, '/fixtures/tree.svg')
 const bmpDir = path.join(__dirname, '/fixtures/bmp')
 
+function jpegWithDimensions (source, width, height) {
+  const jpeg = Buffer.from(source)
+  let offset = 2
+
+  while (offset + 3 < jpeg.length) {
+    if (jpeg[offset] !== 0xff) break
+
+    const marker = jpeg[offset + 1]
+    if (marker === 0xc0) {
+      jpeg.writeUInt16BE(height, offset + 5)
+      jpeg.writeUInt16BE(width, offset + 7)
+      return jpeg
+    }
+
+    if (marker === 0xda || marker === 0xd9) break
+    offset += jpeg.readUInt16BE(offset + 2) + 2
+  }
+
+  throw new Error('JPEG SOF0 marker not found')
+}
+
 describe('Image', function () {
   it('Prototype and ctor are well-shaped, don\'t hit asserts on accessors (GH-803)', function () {
     const img = new Image()
@@ -226,6 +247,22 @@ describe('Image', function () {
       done()
     }
     img.src = path.join(__dirname, '/fixtures/159-crash1.jpg')
+  })
+
+  it('rejects JPEGs larger than Cairo supports', function () {
+    const source = fs.readFileSync(jpgFace)
+
+    for (const [width, height] of [[32768, 1], [1, 32768]]) {
+      const img = new Image()
+      let error
+      img.onerror = err => { error = err }
+      img.src = jpegWithDimensions(source, width, height)
+
+      assert.ok(error)
+      assert.match(error.message, /invalid value.*size/i)
+      assert.strictEqual(img.width, 0)
+      assert.strictEqual(img.height, 0)
+    }
   })
 
   it('calls Image#onerror multiple times', function () {

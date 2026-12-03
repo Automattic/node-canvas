@@ -603,7 +603,9 @@ cairo_status_t
 ImageSurface::decodeJPEGIntoSurface(jpeg_decompress_struct *args, Orientation orientation) {
   const int channels = 4;
 
-  uint8_t *data = new (std::nothrow) uint8_t[naturalWidth * naturalHeight * channels];
+  uint8_t *data = new (std::nothrow) uint8_t[
+    static_cast<size_t>(naturalWidth) * static_cast<size_t>(naturalHeight) * channels
+  ];
   if (!data) {
     jpeg_abort_decompress(args);
     jpeg_destroy_decompress(args);
@@ -728,8 +730,14 @@ ImageSurface::decodeJPEGBufferIntoMimeSurface(uint8_t *buf, unsigned len) {
 
   jpeg_read_header(&args, TRUE);
   jpeg_start_decompress(&args);
-  width = naturalWidth = args.output_width;
-  height = naturalHeight = args.output_height;
+
+  if (args.output_width > static_cast<unsigned>(canvas_max_side) ||
+      args.output_height > static_cast<unsigned>(canvas_max_side)) {
+    jpeg_destroy_decompress(&args);
+    return CAIRO_STATUS_INVALID_SIZE;
+  }
+  width = naturalWidth = static_cast<int>(args.output_width);
+  height = naturalHeight = static_cast<int>(args.output_height);
 
   BufferReader reader(buf, len);
   Orientation orientation = getExifOrientation(reader);
@@ -849,8 +857,14 @@ ImageSurface::loadJPEGFromBuffer(uint8_t *buf, unsigned len) {
 
   jpeg_read_header(&args, TRUE);
   jpeg_start_decompress(&args);
-  width = naturalWidth = args.output_width;
-  height = naturalHeight = args.output_height;
+
+  if (args.output_width > static_cast<unsigned>(canvas_max_side) ||
+      args.output_height > static_cast<unsigned>(canvas_max_side)) {
+    jpeg_destroy_decompress(&args);
+    return CAIRO_STATUS_INVALID_SIZE;
+  }
+  width = naturalWidth = static_cast<int>(args.output_width);
+  height = naturalHeight = static_cast<int>(args.output_height);
 
   return decodeJPEGIntoSurface(&args, orientation);
 }
@@ -895,13 +909,13 @@ ImageSurface::loadJPEG(FILE *stream) {
     jpeg_read_header(&args, TRUE);
     jpeg_start_decompress(&args);
 
-    if (args.output_width > canvas_max_side || args.output_height > canvas_max_side) {
+    if (args.output_width > static_cast<unsigned>(canvas_max_side) ||
+        args.output_height > static_cast<unsigned>(canvas_max_side)) {
       jpeg_destroy_decompress(&args);
       return CAIRO_STATUS_INVALID_SIZE;
     }
-
-    width = naturalWidth = args.output_width;
-    height = naturalHeight = args.output_height;
+    width = naturalWidth = static_cast<int>(args.output_width);
+    height = naturalHeight = static_cast<int>(args.output_height);
 
     status = decodeJPEGIntoSurface(&args, orientation);
     fclose(stream);
