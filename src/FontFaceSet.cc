@@ -7,7 +7,6 @@
 
 FontFaceSet::FontFaceSet(Napi::CallbackInfo& info) :
   env(info.Env()),
-  ready(Napi::Promise::Deferred::New(info.Env())),
   Napi::ObjectWrap<FontFaceSet>(info) {
   InstanceData* data = env.GetInstanceData<InstanceData>();
   info.This().As<Napi::Object>().TypeTag(&data->tags.FontFaceSet);

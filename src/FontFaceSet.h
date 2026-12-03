@@ -38,6 +38,5 @@ class FontFaceSet : public Napi::ObjectWrap<FontFaceSet> {
     std::set<size_t> loading;
     std::set<size_t> loaded;
     std::set<size_t> failed;
-    Napi::Promise::Deferred ready;
     Napi::Env env;
 };
