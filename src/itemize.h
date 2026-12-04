@@ -3,6 +3,7 @@
 #include <vector>
 #include <cstdint>
 #include <SheenBidi/SheenBidi.h>
+#include <type_traits>
 #include "unicode.h"
 
 struct ParenInfo {
@@ -10,8 +11,9 @@ struct ParenInfo {
   script_t script;
 };
 
+template <typename CharT>
 struct ScriptIteratorState {
-  ScriptIteratorState(char16_t* textBuffer, size_t textLength) {
+  ScriptIteratorState(CharT* textBuffer, size_t textLength) {
     if (textLength == 0) done = true;
   }
 
@@ -25,20 +27,31 @@ struct ScriptIteratorState {
   int start_paren = -1;
 };
 
+template <typename CharT>
 struct BidiIteratorState {
   BidiIteratorState(
-    char16_t* textBuffer,
+    CharT* textBuffer,
     size_t textLength,
     uint8_t initialLevel
   ) {
     if (textLength == 0) {
       done = true;
     } else {
-      SBCodepointSequence codepointSequence = {
-        SBStringEncodingUTF16,
-        textBuffer,
-        textLength
-      };
+      SBCodepointSequence codepointSequence;
+
+      if constexpr (std::is_same_v<CharT, uint16_t>) {
+        codepointSequence = SBCodepointSequence{
+          SBStringEncodingUTF16,
+          textBuffer,
+          textLength
+        };
+      } else {
+        codepointSequence = SBCodepointSequence{
+          SBStringEncodingUTF8,
+          textBuffer,
+          textLength
+        };
+      }
       algorithm = SBAlgorithmCreate(&codepointSequence);
       paragraph = SBAlgorithmCreateParagraph(
         algorithm,
@@ -66,9 +79,10 @@ struct BidiIteratorState {
   const SBLevel* levels = nullptr;
 };
 
+template <typename CharT>
 struct ItemizeState {
   ItemizeState(
-    char16_t* textBuffer,
+    CharT* textBuffer,
     size_t textLength,
     uint8_t initialLevel
   ) : textBuffer(textBuffer)
@@ -83,10 +97,11 @@ struct ItemizeState {
   bool done = false;
 
   // Private state
-  char16_t* textBuffer;
+  CharT* textBuffer;
   size_t textLength;
-  BidiIteratorState bidi_state;
-  ScriptIteratorState script_state;
+  BidiIteratorState<CharT> bidi_state;
+  ScriptIteratorState<CharT> script_state;
 };
 
-void itemizeNext(ItemizeState& state);
+template <typename CharT>
+void itemizeNext(ItemizeState<CharT>& state);

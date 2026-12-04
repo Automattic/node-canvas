@@ -4,11 +4,12 @@
 
 #include "FontLayout.h"
 #include "Util.h"
+#include <type_traits>
 
 // Gets a code point from a UTF-16 string
 // handling surrogate pairs appropriately
 uint32_t
-codePointAt(char16_t* str, size_t len, size_t* idx) {
+codePointAtUtf16(char16_t* str, size_t len, size_t* idx) {
   uint16_t hi, low;
   uint16_t code = str[(*idx)++];
 
@@ -311,9 +312,10 @@ orderRunsPhysically(
   }
 }
 
+template<typename CharT>
 TextLayout
 layoutText(
-  char16_t* textBuffer,
+  CharT* textBuffer,
   size_t textLength,
   canvas_state_t* state,
   InstanceData* data
@@ -322,7 +324,7 @@ layoutText(
   // paragraphs makes segmenting easier, and there's no concept of paragraphs in
   // canvas.
   for (size_t i = 0; i < textLength; ++i) {
-    char16_t ch = textBuffer[i];
+    CharT ch = textBuffer[i];
     if (ch == u'\x09' || ch == u'\x0A' || ch == u'\x0B' || ch == u'\x0C' ||
         ch == u'\x0D' || ch == u'\x1C' || ch == u'\x1D' || ch == u'\x1E' ||
         ch == u'\x1F' || ch == u'\x85' || ch == u'\x2029') {
@@ -354,7 +356,7 @@ layoutText(
   LOG("Processing text with script iterator, buffer size: %zu\n", textLength);
 
   // Initialize script iterator
-  ItemizeState itemizer(textBuffer, textLength, state->direction == "ltr" ? 0 : 1);
+  ItemizeState<CharT> itemizer(textBuffer, textLength, state->direction == "ltr" ? 0 : 1);
   std::vector<std::string> fallbacks;
   script_t lastScript = SCRIPT_NONE;
   double fontSize = state->fontProperties.size;
@@ -439,13 +441,23 @@ layoutText(
 
         // shaping time!
         hb_buffer_set_length(buffer, 0);
-        hb_buffer_add_utf16(
-          buffer,
-          reinterpret_cast<uint16_t*>(textBuffer),
-          textLength,
-          work.start,
-          work.end - work.start
-        );
+        if constexpr (std::is_same_v<CharT, char16_t>) {
+          hb_buffer_add_utf16(
+            buffer,
+            reinterpret_cast<uint16_t*>(textBuffer),
+            textLength,
+            work.start,
+            work.end - work.start
+          );
+        } else {
+          hb_buffer_add_utf8(
+            buffer,
+            textBuffer,
+            textLength,
+            work.start,
+            work.end - work.start
+          );
+        }
         hb_buffer_set_script(buffer, script_to_hb_script(script));
         hb_buffer_set_language(buffer, hb_language_from_string(state->lang.c_str(), -1));
         hb_buffer_set_direction(
@@ -474,8 +486,13 @@ layoutText(
         // text iteration (graphemes, codepoints, and text index)
         uint8_t graphemeState = 0;
         size_t textIndex = work.start;
-        uint32_t leftCodepoint = codePointAt(textBuffer, textLength, &textIndex);
         size_t graphemeDivider;
+
+        uint32_t leftCodepoint;
+        if constexpr (std::is_same_v<CharT, char16_t>) {
+          leftCodepoint = codePointAtUtf16(textBuffer, textLength, &textIndex);
+        } else {
+        }
 
         // the working segment
         Segment segment {work.start, work.start, glyphIndex, glyphIndex, false};
@@ -496,7 +513,10 @@ layoutText(
           if (graphemeDivider >= work.end) {
             isBreak = true;
           } else {
-            rightCodepoint = codePointAt(textBuffer, textLength, &textIndex);
+            if constexpr (std::is_same_v<CharT, char16_t>) {
+              rightCodepoint = codePointAtUtf16(textBuffer, textLength, &textIndex);
+            } else {
+            }
             isBreak = grapheme_break(&graphemeState, leftCodepoint, rightCodepoint);
           }
 

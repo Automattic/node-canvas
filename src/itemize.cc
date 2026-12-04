@@ -3,10 +3,11 @@
 #include <algorithm>
 #include "itemize.h"
 
+template <typename CharT>
 void
 bidi_iterator_next(
-  BidiIteratorState& state,
-  char16_t* textBuffer,
+  BidiIteratorState<CharT>& state,
+  CharT* textBuffer,
   size_t textLength
 ) {
   if (state.done) return;
@@ -111,10 +112,11 @@ get_pair_index(uint32_t ch) {
   return -1;
 }
 
+template <typename CharT>
 void
 script_iterator_next(
-  ScriptIteratorState& state,
-  char16_t* textBuffer,
+  ScriptIteratorState<CharT>& state,
+  CharT* textBuffer,
   size_t textLength
 ) {
   if (state.done) return;
@@ -199,8 +201,9 @@ script_iterator_next(
   }
 }
 
+template <typename CharT>
 void
-itemizeNext(ItemizeState& state) {
+itemizeNext(ItemizeState<CharT>& state) {
   if (state.done) return;
 
   if (state.bidi_state.offset == state.offset) {
