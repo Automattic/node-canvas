@@ -1201,7 +1201,7 @@ Image::getExifOrientation(Reader& jpeg) {
       // noop
     }
     if (jpeg.hasBytes(1)) {
-      char tag = jpeg.getNext();
+      uint8_t tag = jpeg.getNext();
       switch (tag) {
         case kJpegStartOfImage:
           break;  // beginning of file, no extra bytes
