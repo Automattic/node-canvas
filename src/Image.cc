@@ -840,7 +840,7 @@ Image::decodeJPEGIntoSurface(jpeg_decompress_struct *args, Orientation orientati
     return CAIRO_STATUS_NO_MEMORY;
   }
 
-  uint8_t *src = new (std::nothrow) uint8_t[naturalWidth * args->output_components];
+  uint8_t *src = new (std::nothrow) uint8_t[static_cast<size_t>(naturalWidth) * args->output_components];
   if (!src) {
     delete[] data;
     jpeg_abort_decompress(args);
@@ -977,7 +977,12 @@ Image::decodeJPEGBufferIntoMimeSurface(uint8_t *buf, unsigned len) {
   updateDimensionsForOrientation(orientation);
 
   // 8 pixels per byte using Alpha Channel format to reduce memory requirement.
-  int buf_size = naturalHeight * cairo_format_stride_for_width(CAIRO_FORMAT_A1, naturalWidth);
+  int stride = cairo_format_stride_for_width(CAIRO_FORMAT_A1, naturalWidth);
+  if (stride == -1) [[unlikely]] {
+    jpeg_destroy_decompress(&args);
+    return CAIRO_STATUS_INVALID_SIZE;
+  }
+  size_t buf_size = static_cast<size_t>(naturalHeight) * static_cast<size_t>(stride);
   uint8_t *data = new (std::nothrow) uint8_t[buf_size]{};
   if (!data) {
     jpeg_destroy_decompress(&args);
@@ -991,7 +996,7 @@ Image::decodeJPEGBufferIntoMimeSurface(uint8_t *buf, unsigned len) {
     , CAIRO_FORMAT_A1
     , naturalWidth
     , naturalHeight
-    , cairo_format_stride_for_width(CAIRO_FORMAT_A1, naturalWidth));
+    , stride);
 
   // Cleanup
   jpeg_abort_decompress(&args);
