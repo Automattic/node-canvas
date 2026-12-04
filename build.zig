@@ -164,6 +164,7 @@ pub fn build(b: *std.Build) void {
             if (asan) "-fsanitize=address" else "",
             "-DLUNASVG_BUILD_STATIC",
             "-Werror=unreachable-code-aggressive",
+            "-Werror",
         },
     });
 
