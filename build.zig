@@ -173,7 +173,8 @@ pub fn build(b: *std.Build) void {
         canvas.root_module.strip = true;
     }
 
-    canvas.root_module.addObject(node_api);
+    canvas.root_module.addObjectFile(node_api.getEmittedBin());
+    canvas.root_module.addSystemIncludePath(node_api.getEmittedIncludeTree());
     canvas.root_module.linkLibrary(cairo);
     canvas.root_module.linkLibrary(libjpeg_turbo);
     canvas.root_module.linkLibrary(libpng);
