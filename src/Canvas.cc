@@ -601,12 +601,6 @@ Canvas::StreamPDFSync(const Napi::CallbackInfo& info) {
  * Stream JPEG data synchronously.
  */
 
-static uint32_t getSafeBufSize(Canvas* canvas) {
-  // Don't allow the buffer size to exceed the size of the canvas (#674)
-  // TODO not sure if this is really correct, but it fixed #674
-  return (std::min)((uint32_t)canvas->getWidth() * canvas->getHeight() * 4, (uint32_t)CANVAS_PAGE_SIZE);
-}
-
 void
 Canvas::StreamJPEGSync(const Napi::CallbackInfo& info) {
   if (!info[1].IsFunction()) {
@@ -618,8 +612,7 @@ Canvas::StreamJPEGSync(const Napi::CallbackInfo& info) {
   parseJPEGArgs(info[0], closure);
   closure.cb = Napi::Persistent(info[1].As<Napi::Function>());
 
-  uint32_t bufsize = getSafeBufSize(this);
-  write_to_jpeg_stream(ensureSurface(), bufsize, &closure);
+  write_to_jpeg_stream(ensureSurface(), static_cast<uint32_t>(CANVAS_PAGE_SIZE), &closure);
 }
 
 char *
