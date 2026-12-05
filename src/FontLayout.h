@@ -85,6 +85,7 @@ struct TextLayout {
   double width;
 };
 
+template<typename CharT>
 TextLayout
 layoutText(
   InstanceData* data,
@@ -93,6 +94,6 @@ layoutText(
   const FontProperties& properties,
   text_baseline_t baseline,
   text_align_t alignment,
-  char16_t* textBuffer,
+  CharT* textBuffer,
   size_t textLength
 );
