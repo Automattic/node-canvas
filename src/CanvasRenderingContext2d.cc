@@ -2436,9 +2436,19 @@ Context2d::paintText(const Napi::CallbackInfo& info, bool stroke) {
   constexpr size_t CR_GLYPH_BUF_SIZE = 1024;
   cairo_glyph_t glyphs[CR_GLYPH_BUF_SIZE];
 
-  TextLayout layout = layoutText(textBuffer, textLength, state, data);
-  double x = args[0] - layout.anchorX;
-  double y = args[1] + layout.anchorY;
+  TextLayout layout = layoutText<char16_t>(
+    data,
+    state->lang,
+    state->direction,
+    state->fontProperties,
+    state->textBaseline,
+    state->textAlignment,
+    textBuffer,
+    textLength
+  );
+
+  layout.originX = args[0] - layout.originX;
+  layout.originY = args[1] + layout.originY;
 
   if (argsNum == 3) {
     if (args[2] <= 0) return;
@@ -2447,42 +2457,9 @@ Context2d::paintText(const Napi::CallbackInfo& info, bool stroke) {
     cairo_scale(context(), scaled_by, 1);
   }
 
-  for (GlyphRun& run : layout.runs) {
-    double fontSize = state->fontProperties.size;
-    double toPx = fontSize / 1000;
-
-    cairo_font_face_t* crface = cairo_ft_font_face_create_for_ft_face(run.face->ftface.get(), 0);
-    cairo_set_font_face(context(), crface);
-
-    // Be shy about cairo_set_font_size. This always recreates a scaled font,
-    // which destroys lots of caching. Scaled fonts are associated with the
-    // font's matrix, which is both for scaling from em to Cairo space and for
-    // fake italics. Just checking xx should therefore be reliable.
-    cairo_matrix_t m;
-    cairo_get_font_matrix(context(), &m);
-    if (m.xx != fontSize) cairo_set_font_size(context(), fontSize);
-
-    size_t hbGlyphIndex = 0;
-    while (hbGlyphIndex < run.glyphs.size()) {
-      size_t crGlyphIndex = 0;
-
-      while (crGlyphIndex < CR_GLYPH_BUF_SIZE && hbGlyphIndex < run.glyphs.size()) {
-        glyphs[crGlyphIndex].index = run.glyphs[hbGlyphIndex].id;
-        glyphs[crGlyphIndex].x = x + run.glyphs[hbGlyphIndex].x_offset * toPx;
-        glyphs[crGlyphIndex].y = y + run.glyphs[hbGlyphIndex].y_offset * toPx;
-        x += run.glyphs[hbGlyphIndex].x_advance * toPx;
-        y += run.glyphs[hbGlyphIndex].y_advance * toPx;
-
-        hbGlyphIndex += 1;
-        crGlyphIndex += 1;
-      }
-
-      paintGlyphs(glyphs, crGlyphIndex, stroke);
-    }
-
-    cairo_set_font_face(context(), nullptr);
-    cairo_font_face_destroy(crface);
-  }
+  paintLayout(context(), layout, [this, stroke](cairo_glyph_t* glyphs, size_t num_glyphs) {
+    paintGlyphs(glyphs, num_glyphs, stroke);
+  });
 
   if (argsNum == 3) {
     cairo_restore(context());
@@ -2666,7 +2643,16 @@ Context2d::MeasureText(const Napi::CallbackInfo& info) {
   Napi::Object obj = Napi::Object::New(env);
   InstanceData* data = env.GetInstanceData<InstanceData>();
 
-  TextLayout layout = layoutText(textBuffer, textLength, state, data);
+  TextLayout layout = layoutText<char16_t>(
+    data,
+    state->lang,
+    state->direction,
+    state->fontProperties,
+    state->textBaseline,
+    state->textAlignment,
+    textBuffer,
+    textLength
+  );
 
   double fontSize = state->fontProperties.size;
   double ax = 0;
@@ -2710,19 +2696,19 @@ Context2d::MeasureText(const Napi::CallbackInfo& info) {
   // convert to whatwg-specified box with an anchor:
   // - ascent and descent increasing means going from anchor outwards
   // - left and right increasing means going from anchor outwards
-  actualBoundingBoxLeft = layout.anchorX - actualBoundingBoxLeft;
-  actualBoundingBoxRight = actualBoundingBoxRight - layout.anchorX;
-  actualBoundingBoxAscent = actualBoundingBoxAscent - layout.anchorY;
-  actualBoundingBoxDescent = layout.anchorY + actualBoundingBoxDescent;
+  actualBoundingBoxLeft = layout.originX - actualBoundingBoxLeft;
+  actualBoundingBoxRight = actualBoundingBoxRight - layout.originX;
+  actualBoundingBoxAscent = actualBoundingBoxAscent - layout.originY;
+  actualBoundingBoxDescent = layout.originY + actualBoundingBoxDescent;
 
   obj.Set("width", Napi::Number::New(env, ax));
   obj.Set("actualBoundingBoxLeft", Napi::Number::New(env, actualBoundingBoxLeft));
   obj.Set("actualBoundingBoxRight", Napi::Number::New(env, actualBoundingBoxRight));
   obj.Set("actualBoundingBoxAscent", Napi::Number::New(env, actualBoundingBoxAscent));
   obj.Set("actualBoundingBoxDescent", Napi::Number::New(env, actualBoundingBoxDescent));
-  obj.Set("emHeightAscent", Napi::Number::New(env, layout.anchorY + layout.metrics.central + fontSize / 2));
-  obj.Set("emHeightDescent", Napi::Number::New(env, layout.anchorY + layout.metrics.central - fontSize / 2));
-  obj.Set("alphabeticBaseline", Napi::Number::New(env, -layout.anchorY));
+  obj.Set("emHeightAscent", Napi::Number::New(env, layout.originY + layout.metrics.central + fontSize / 2));
+  obj.Set("emHeightDescent", Napi::Number::New(env, layout.originY + layout.metrics.central - fontSize / 2));
+  obj.Set("alphabeticBaseline", Napi::Number::New(env, -layout.originY));
 
   return obj;
 }
