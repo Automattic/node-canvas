@@ -18,10 +18,25 @@ inline bool streq_casein(std::string& str1, std::string& str2) {
   });
 }
 
-// Gets a code point from a UTF-16 string
-// handling surrogate pairs appropriately
+// Gets a code point from a UTF-8 string (no error handling)
 inline uint32_t
-codePointAt(char16_t* str, size_t len, size_t* idx) {
+codePointAtUtf8(const char8_t* str, size_t len, size_t* idx) {
+  uint32_t code = str[(*idx)++];
+  if (code < 0x80) return code;
+
+  int extra = code >= 0xf0 ? 3 : code >= 0xe0 ? 2 : 1;
+  code &= 0x3f >> extra;
+
+  while (extra-- && *idx < len) {
+    code = (code << 6) | (str[(*idx)++] & 0x3f);
+  }
+
+  return code;
+}
+
+// Gets a code point from a UTF-16 string (no error handling)
+inline uint32_t
+codePointAtUtf16(char16_t* str, size_t len, size_t* idx) {
   uint16_t hi, low;
   uint16_t code = str[(*idx)++];
 
