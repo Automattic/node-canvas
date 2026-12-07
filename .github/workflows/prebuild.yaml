@@ -172,6 +172,7 @@ jobs:
           npm install -g node-gyp
           npm install --ignore-scripts
           . prebuild/macOS/preinstall.sh
+          bash prebuild/macOS/test-bundle.sh
           cp prebuild/macOS/binding.gyp binding.gyp
           node-gyp rebuild -j 2
           . prebuild/macOS/bundle.sh
@@ -256,7 +257,7 @@ jobs:
 
       - name: Build
         run: |
-          winget install --accept-source-agreements --id=Microsoft.VCRedist.2010.x64 -e
+          choco install vcredist2010 -y --no-progress
           echo "MSYS2 LOCATION: ${{steps.msys2.outputs.msys2-location}}"
           git checkout ${{ matrix.canvas_tag }}
           git checkout $env:GITHUB_SHA -- prebuild/
