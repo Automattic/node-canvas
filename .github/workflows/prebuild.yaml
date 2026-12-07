@@ -50,8 +50,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: [21]
-        canvas_tag: ["v3.2.3"] # e.g. "v2.6.1"
+        node: [22]
+        canvas_tag: ["v3.2.4"] # e.g. "v2.6.1"
         os: ["ubuntu-24.04", "ubuntu-24.04-arm"]
     name: ${{ matrix.canvas_tag }}, Node.js ${{ matrix.node }}, Linux
     runs-on: ${{ matrix.os }}
@@ -143,8 +143,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: [21]
-        canvas_tag: ["v3.2.3"] # e.g. "v2.6.1"
+        node: [22]
+        canvas_tag: ["v3.2.4"] # e.g. "v2.6.1"
         os:
           - runner: macos-15-large
           - runner: macos-15
@@ -225,10 +225,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: [21]
-        canvas_tag: ["v3.2.3"] # e.g. "v2.6.1"
+        node: [22]
+        canvas_tag: ["v3.2.4"] # e.g. "v2.6.1"
     name: ${{ matrix.canvas_tag}}, Node.js ${{ matrix.node }}, Windows
-    runs-on: windows-2025
+    runs-on: windows-2022
     env:
       CANVAS_VERSION_TO_BUILD: ${{ matrix.canvas_tag }}
     steps:
