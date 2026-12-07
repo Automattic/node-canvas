@@ -649,4 +649,12 @@ describe('Image', function () {
       assert.strictEqual(String(actualData), String(data))
     }
   })
+
+  it('rejects a JPEG whose EXIF IFD0 offset overflows the reader (GHSA: EXIF OOB read)', async function () {
+    // 20-byte JPEG: SOI, APP1 "Exif\0\0", TIFF header, IFD0 offset 0xFFFFFFF3
+    const jpg = Buffer.from([
+      0xFF, 0xD8, 0xFF, 0xE1, 0x00, 0x10, 0x45, 0x78, 0x69, 0x66, 0x00, 0x00,
+      0x49, 0x49, 0x2A, 0x00, 0xF3, 0xFF, 0xFF, 0xFF])
+    await assert.rejects(loadImage(jpg))   // clean error, not a process crash
+  })
 })

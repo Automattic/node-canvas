@@ -528,13 +528,21 @@ class BufferReader : public ImageSurface::Reader {
 public:
   BufferReader(uint8_t* buf, unsigned len) : _buf(buf), _len(len), _idx(0) {}
 
-  bool hasBytes(unsigned n) const override { return (_idx + n - 1 < _len); }
+  bool hasBytes(unsigned n) const override {
+    return n <= _len - _idx;
+  }
 
   uint8_t getNext() override {
     return _buf[_idx++];
   }
 
-  void skipBytes(unsigned n) override { _idx += n; }
+  void skipBytes(unsigned n) override {
+    if (n < _len - _idx) {
+      _idx += n;
+    } else {
+      _idx = _len;
+    }
+  }
 
 private:
   uint8_t* _buf; // we do not own this
@@ -550,7 +558,9 @@ public:
     fseek(_stream, 0, SEEK_SET);
   }
 
-  bool hasBytes(unsigned n) const override { return (_idx + n - 1 < _len); }
+  bool hasBytes(unsigned n) const override {
+    return n <= _len - _idx;
+  }
 
   uint8_t getNext() override {
     ++_idx;
@@ -558,7 +568,11 @@ public:
   }
 
   void skipBytes(unsigned n) override {
-    _idx += n;
+    if (n < _len - _idx) {
+      _idx += n;
+    } else {
+      _idx = _len;
+    }
     fseek(_stream, _idx, SEEK_SET);
   }
 
@@ -1077,6 +1091,7 @@ exif_found:
     uint16_t tag = readUint16(jpeg);
     // The entry is 12 bytes. We already read the 2 bytes for the tag.
     jpeg.skipBytes(6); // skip 2 for the data type, skip 4 n components.
+    if (!jpeg.hasBytes(2)) return NORMAL;
     if (tag == 0x112) {
       switch (readUint16(jpeg)) {  // orientation tag is always one uint16
         case 1: return NORMAL;
