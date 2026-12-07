@@ -47,6 +47,7 @@ on: workflow_dispatch
 
 jobs:
   Linux:
+    if: ${{ false }}
     strategy:
       fail-fast: false
       matrix:
@@ -223,6 +224,7 @@ jobs:
             });
 
   Win:
+    if: ${{ false }}
     strategy:
       fail-fast: false
       matrix:
