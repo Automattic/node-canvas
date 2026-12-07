@@ -764,7 +764,7 @@ public:
   void skipBytes(unsigned n) override { _idx += n; }
 
 private:
-  uint8_t* _buf;  // we do not own this
+  uint8_t* _buf; // we do not own this
   unsigned _len;
   unsigned _idx;
 };
@@ -1214,7 +1214,7 @@ Image::getExifOrientation(Reader& jpeg) {
       uint8_t tag = jpeg.getNext();
       switch (tag) {
         case kJpegStartOfImage:
-          break;  // beginning of file, no extra bytes
+          break; // beginning of file, no extra bytes
         case kJpegRestartInterval:
           jpeg.skipBytes(4);
           break;
@@ -1246,13 +1246,13 @@ Image::getExifOrientation(Reader& jpeg) {
               }
             }
           } else {
-            done = true;  // shouldn't happen: corrupt file or we have a bug
+            done = true; // shouldn't happen: corrupt file or we have a bug
           }
           break;
         }
         case kJpegStartOfScan:
         default:
-            done = true;  // got to the image, apparently no exif tags here
+            done = true; // got to the image, apparently no exif tags here
             break;
       }
     }
@@ -1264,7 +1264,7 @@ Image::getExifOrientation(Reader& jpeg) {
     // The first two bytes of TIFF header are "II" if little-endian ("Intel")
     // and "MM" if big-endian ("Motorola")
     const bool isLE = (jpeg.getNext() == 'I');
-    jpeg.skipBytes(3);  // +1 for the other I/M, +2 for 0x002a
+    jpeg.skipBytes(3); // +1 for the other I/M, +2 for 0x002a
 
     auto readUint16Little = [](Reader &jpeg) -> uint16_t {
       uint16_t val = uint16_t(jpeg.getNext());
@@ -1308,10 +1308,10 @@ Image::getExifOrientation(Reader& jpeg) {
     //                                    n components (4b), value/offset (4b)
     if (jpeg.hasBytes(2)) {
       uint16_t nEntries = readUint16(jpeg);
-      for (uint16_t i = 0;  i < nEntries && jpeg.hasBytes(2);  ++i) {
+      for (uint16_t i = 0; i < nEntries && jpeg.hasBytes(2); ++i) {
         uint16_t tag = readUint16(jpeg);
         // The entry is 12 bytes. We already read the 2 bytes for the tag.
-        jpeg.skipBytes(6);  // skip 2 for the data type, skip 4 n components.
+        jpeg.skipBytes(6); // skip 2 for the data type, skip 4 n components.
         if (tag == 0x112) {
           switch (readUint16(jpeg)) {  // orientation tag is always one uint16
             case 1: return NORMAL;
@@ -1325,7 +1325,7 @@ Image::getExifOrientation(Reader& jpeg) {
             default: return NORMAL;
           }
         } else {
-          jpeg.skipBytes(4);  // skip the four bytes for the value
+          jpeg.skipBytes(4); // skip the four bytes for the value
         }
       }
     }
@@ -1371,7 +1371,7 @@ Image::rotatePixels(uint8_t* pixels, size_t width, size_t height, unsigned chann
                     Orientation orientation) {
   auto swapPixel = [channels](uint8_t* pixels, size_t src_idx, size_t dst_idx) {
     uint8_t tmp;
-    for (unsigned i = 0;  i < channels;  ++i) {
+    for (unsigned i = 0; i < channels; ++i) {
       tmp = pixels[src_idx + i];
       pixels[src_idx + i] = pixels[dst_idx + i];
       pixels[dst_idx + i] = tmp;
@@ -1379,9 +1379,9 @@ Image::rotatePixels(uint8_t* pixels, size_t width, size_t height, unsigned chann
   };
 
   auto mirrorHoriz = [swapPixel](uint8_t* pixels, size_t width, size_t height, unsigned channels) {
-    size_t midX = width / 2;  // ok to truncate if odd, since we don't swap a center pixel
-    for (size_t y = 0;  y < height;  ++y) {
-      for (size_t x = 0;  x < midX;  ++x) {
+    size_t midX = width / 2; // ok to truncate if odd, since we don't swap a center pixel
+    for (size_t y = 0; y < height; ++y) {
+      for (size_t x = 0; x < midX; ++x) {
         size_t orig_idx = (y * width + x) * channels;
         size_t new_idx = (y * width + width - 1 - x) * channels;
         swapPixel(pixels, orig_idx, new_idx);
@@ -1390,9 +1390,9 @@ Image::rotatePixels(uint8_t* pixels, size_t width, size_t height, unsigned chann
   };
 
   auto mirrorVert = [swapPixel](uint8_t* pixels, size_t width, size_t height, unsigned channels) {
-    size_t midY = height / 2;  // ok to truncate if odd, since we don't swap a center pixel
-    for (size_t y = 0;  y < midY;  ++y) {
-      for (size_t x = 0;  x < width;  ++x) {
+    size_t midY = height / 2; // ok to truncate if odd, since we don't swap a center pixel
+    for (size_t y = 0; y < midY; ++y) {
+      for (size_t x = 0; x < width; ++x) {
         size_t orig_idx = (y * width + x) * channels;
         size_t new_idx = ((height - y - 1) * width + x) * channels;
         swapPixel(pixels, orig_idx, new_idx);
@@ -1407,8 +1407,8 @@ Image::rotatePixels(uint8_t* pixels, size_t width, size_t height, unsigned chann
         return CAIRO_STATUS_NO_MEMORY;
     }
     std::memcpy(unrotated, pixels, n_bytes);
-    for (size_t y = 0;  y < height;  ++y) {
-      for (size_t x = 0;  x < width ;  ++x) {
+    for (size_t y = 0; y < height; ++y) {
+      for (size_t x = 0; x < width ; ++x) {
         size_t orig_idx = (y * width + x) * channels;
         size_t new_idx = (x * height + height - 1 - y) * channels;
         std::memcpy(pixels + new_idx, unrotated + orig_idx, channels);
@@ -1425,8 +1425,8 @@ Image::rotatePixels(uint8_t* pixels, size_t width, size_t height, unsigned chann
         return CAIRO_STATUS_NO_MEMORY;
     }
     std::memcpy(unrotated, pixels, n_bytes);
-    for (size_t y = 0;  y < height;  ++y) {
-      for (size_t x = 0;  x < width ;  ++x) {
+    for (size_t y = 0; y < height; ++y) {
+      for (size_t x = 0; x < width ; ++x) {
         size_t orig_idx = (y * width + x) * channels;
         size_t new_idx = ((width - 1 - x) * height + y) * channels;
         std::memcpy(pixels + new_idx, unrotated + orig_idx, channels);
@@ -1448,14 +1448,14 @@ Image::rotatePixels(uint8_t* pixels, size_t width, size_t height, unsigned chann
       mirrorVert(pixels, width, height, channels);
       break;
     case ROTATE_90_CW:
-      return rotate90(pixels, height, width, channels);  // swap w/h because we need orig w/h
+      return rotate90(pixels, height, width, channels); // swap w/h because we need orig w/h
     case ROTATE_270_CW:
-      return rotate270(pixels, height, width, channels);  // swap w/h because we need orig w/h
+      return rotate270(pixels, height, width, channels); // swap w/h because we need orig w/h
     case MIRROR_HORIZ_AND_ROTATE_90_CW:
-      mirrorHoriz(pixels, height, width, channels);  // swap w/h because we need orig w/h
+      mirrorHoriz(pixels, height, width, channels); // swap w/h because we need orig w/h
       return rotate90(pixels, height, width, channels);
     case MIRROR_HORIZ_AND_ROTATE_270_CW:
-      mirrorHoriz(pixels, height, width, channels);  // swap w/h because we need orig w/h
+      mirrorHoriz(pixels, height, width, channels); // swap w/h because we need orig w/h
       return rotate270(pixels, height, width, channels);
     case NORMAL:
     default:
