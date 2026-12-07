@@ -5,12 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/) and this
 project adheres to [Semantic Versioning](http://semver.org/).
 
-(Unreleased)
+4.0.0-rc4
 ==================
-### Changed
 ### Added
 * Add support for percentage in rgb and rgba parsing.
+* Improve performance of `fillText`/`strokeText`.
+* Remove `textDrawingMode`. PDFs should always embed glyphs, not paths.
+* Add an ASAN run in CI to help detect memory safety issues.
 ### Fixed
+* Handle uncaught C++ exceptions when parsing font sizes. See https://github.com/Automattic/node-canvas/security/advisories/GHSA-79f2-v2cr-r237.
+* Fix integer overflow leading to heap corruptiong when parsing crafted BMPs with negative heights. See https://github.com/Automattic/node-canvas/security/advisories/GHSA-jw8c-jm6q-w46q.
+* Handle multiple uncaught C++ exceptions when allocating memory during image parsing. [3924364](https://github.com/Automattic/node-canvas/commit/3924364d2465cdd500bbb76d02f0629ddc106855)
+* Fix a memory leak if a GIF's colormap is null. [5047b34](https://github.com/Automattic/node-canvas/commit/5047b3488b40138b0e0e8d8f5b27b9ddf3542d6e)
+* Zero-initialize MIME-only JPEG images. See commit message for [88254c3](https://github.com/Automattic/node-canvas/commit/88254c354d45dfe401a089553e8db7411bd5eb53): a MIME-only image drawn on an image canvas exposes heap data. However, MIME-only images are only supposed to be used with PDF canvases.
+* Fix a memory leak if memory can't be allocated during JPEG loading. [a22097f](https://github.com/Automattic/node-canvas/commit/a22097f0cb9c4756c9f9cc4833282b9ec42507c3)
+* Fix unsigned/signed conversion in JPEG loading when MIME tracking is enabled. [5868453](https://github.com/Automattic/node-canvas/commit/58684535716573f2e5f2377b78a8a0907332dd28).
+* Fix integer overflows in JPEG loading. See https://github.com/Automattic/node-canvas/security/advisories/GHSA-8884-hwhm-cgpf. [0e02b95](https://github.com/Automattic/node-canvas/commit/0e02b95e1cd8cfc2270dd9b6b092edc2089fb723), [eb37415](https://github.com/Automattic/node-canvas/commit/eb3741549a456481fccc516fe7029baec1431d29) and [3fb9bfc](https://github.com/Automattic/node-canvas/commit/3fb9bfc63ef98394eeb9edf2489f901d0f869550)
+* Fix out-of-bounds read generally leading to SEGFAULT when loading crafted or truncated PNGs. See https://github.com/Automattic/node-canvas/security/advisories/GHSA-vj6q-rxfv-jjgq.
+* Fix a memory leak when decoding JPEG images with EXIF orientation 5, 6, 7 or 8. [](https://github.com/Automattic/node-canvas/commit/8fb297e9bf26506a4bf66b7dee2c56069362598d).
+* Fix a memory leak in JPEG output streams. [5f80709](https://github.com/Automattic/node-canvas/commit/5f80709c01418d71cb093d1357e6bb19ca07051a)
+* Fix a memory leak in output encoding workers. [a98dc2d](https://github.com/Automattic/node-canvas/commit/a98dc2dab990ad62caaa8f3cd586c973644278e9)
+* Fix a memory leak in output encoding closures. [c64b673](https://github.com/Automattic/node-canvas/commit/c64b6735db15868248da2e903989e837b2951193)
 * Check a type tag before unwrapping a native object, so a forged prototype chain can no longer crash the process (#2628)
 * Load images from Node.js object URLs (#2525)
 * `isPointInPath()` now ignores the current transform and no longer counts points that are only inside the stroke (#2634)
@@ -18,6 +33,42 @@ project adheres to [Semantic Versioning](http://semver.org/).
 * Fix compilation on platforms that use ijg-libjpeg instead of libjpeg-turbo (#2563)
 * `actualBoundingBox*` from `measureText()` no longer always include the text origin, so `actualBoundingBoxLeft` can be negative when the ink starts right of the origin (#2620)
 * Fix bug with parsing for alpha and percentages.
+* Export `lunasvgVersion` instead of `rsvgVersion`; remove `pangoVersion`.
+### Changed
+* Begin adding explicit casts to fix warnings generated with `-Wconversion -Wsign-conversion` in preparation to enable those checks to improve safety going forward. [7385844](https://github.com/Automattic/node-canvas/commit/7385844fe29312a72de5cdbd19d7db862a6a8b31) and [](https://github.com/Automattic/node-canvas/commit/693ec9574c9c6a1e8eb7033932a7b89414ace1dd)
+* Minor performance improvement for loading MIME-only JPEG Images by not rotating the unused pixel data. [](https://github.com/Automattic/node-canvas/commit/194e6460b895188ae0be086533ba2a2d91d14282)
+
+4.0.0-rc3
+==================
+*TBC*
+
+4.0.0-rc2
+==================
+*TBC*
+
+4.0.0-rc1
+==================
+*TBC*
+
+3.2.4
+==================
+### Fixed
+* Handle uncaught C++ exceptions when parsing font sizes. See https://github.com/Automattic/node-canvas/security/advisories/GHSA-79f2-v2cr-r237.
+* Fix integer overflow leading to heap corruptiong when parsing crafted BMPs with negative heights. See https://github.com/Automattic/node-canvas/security/advisories/GHSA-jw8c-jm6q-w46q.
+* Handle multiple uncaught C++ exceptions when allocating memory during image parsing. [dc3f63e](https://github.com/Automattic/node-canvas/commit/dc3f63e8bdf136d7b3737b871b78e820f1e831f3)
+* Fix a memory leak if a GIF's colormap is null. [f07f654](https://github.com/Automattic/node-canvas/commit/f07f6545723ea2a5c7e5499ff67728b0dc042b20)
+* Zero-initialize MIME-only JPEG images. See commit message for [cf959b7](https://github.com/Automattic/node-canvas/commit/cf959b7d8e7a24dfcf72c6719ad8b8e9390937c6): a MIME-only image drawn on an image canvas exposes heap data. However, MIME-only images are only supposed to be used with PDF canvases.
+* Fix a memory leak if memory can't be allocated during JPEG loading. [af99c00](https://github.com/Automattic/node-canvas/commit/af99c00585fcb619938a6245d333ab96f1ddfd6c)
+* Fix unsigned/signed conversion in JPEG loading when MIME tracking is enabled. [902226c](https://github.com/Automattic/node-canvas/commit/902226c0cc50cd70c080857ce16de756e416f101).
+* Fix integer overflows in JPEG loading. See https://github.com/Automattic/node-canvas/security/advisories/GHSA-8884-hwhm-cgpf. [28bd09e](https://github.com/Automattic/node-canvas/commit/28bd09e393257afece5392c9b8828c28cef3959c), [7e87329](https://github.com/Automattic/node-canvas/commit/7e8732909ce56fe4b11f33c88ad21c5510d36a46) and [c1d645c](https://github.com/Automattic/node-canvas/commit/c1d645cdf4762bd5f9863625f915687bc6cd5563)
+* Fix C++ exception handling on MacOS and Windows. [837a7c7](https://github.com/Automattic/node-canvas/commit/837a7c72385aae9606f34a3e02b3bd1c0e32dce0)
+* Fix out-of-bounds read generally leading to SEGFAULT when loading crafted or truncated PNGs. See https://github.com/Automattic/node-canvas/security/advisories/GHSA-vj6q-rxfv-jjgq.
+* Fix mismatched `new`/`delete[]`. This generally doesn't cause a problem, but is undefined behavior. [6f0c3d8](https://github.com/Automattic/node-canvas/commit/6f0c3d867883dc65ce9127d211ed6f2a1fcf39b9)
+* Fix a memory leak when decoding JPEG images with EXIF orientation 5, 6, 7 or 8. [8fb297e](https://github.com/Automattic/node-canvas/commit/8fb297e9bf26506a4bf66b7dee2c56069362598d).
+
+### Changed
+* Begin adding explicit casts to fix warnings generated with `-Wconversion -Wsign-conversion` in preparation to enable those checks to improve safety going forward. [2081750](https://github.com/Automattic/node-canvas/commit/2081750097f9a1bf2be8d035a94baf61b6c534ba) and [693ec95](https://github.com/Automattic/node-canvas/commit/693ec9574c9c6a1e8eb7033932a7b89414ace1dd)
+* Minor performance improvement for loading MIME-only JPEG Images by not rotating the unused pixel data. [194e646](https://github.com/Automattic/node-canvas/commit/194e6460b895188ae0be086533ba2a2d91d14282)
 
 3.2.3
 ==================
