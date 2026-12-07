@@ -1205,8 +1205,7 @@ Image::getExifOrientation(Reader& jpeg) {
 
   // Find the Exif tag (if it exists)
   int exif_len = 0;
-  bool done = false;
-  while (!done && jpeg.hasBytes(1)) {
+  while (jpeg.hasBytes(1)) {
     while (jpeg.hasBytes(1) && jpeg.getNext() != 0xff) {
       // noop
     }
@@ -1231,7 +1230,9 @@ Image::getExifOrientation(Reader& jpeg) {
             tag_len |= jpeg.getNext();
             // The tag length includes the two bytes for the length
             uint16_t tag_content_len = std::max(0, tag_len - 2);
-            if (tag != kJpegApp1 || !jpeg.hasBytes(tag_content_len)) {
+            // Tag length goes beyond EOF
+            if (!jpeg.hasBytes(tag_content_len)) return NORMAL;
+            if (tag != kJpegApp1) {
               jpeg.skipBytes(tag_content_len); // skip JPEG tags we ignore.
             } else if (!jpeg.hasBytes(6)) {
               jpeg.skipBytes(tag_content_len); // too short to have "Exif\0\0"
@@ -1240,94 +1241,93 @@ Image::getExifOrientation(Reader& jpeg) {
                   jpeg.getNext() == 'i' && jpeg.getNext() == 'f' &&
                   jpeg.getNext() == '\0' && jpeg.getNext() == '\0') {
                   exif_len = tag_content_len - 6;
-                  done = true;
+                  goto exif_found;
               } else {
                 jpeg.skipBytes(tag_content_len); // too short to have "Exif\0\0"
               }
             }
           } else {
-            done = true; // shouldn't happen: corrupt file or we have a bug
+            return NORMAL; // shouldn't happen: corrupt file or we have a bug
           }
           break;
         }
         case kJpegStartOfScan:
         default:
-            done = true; // got to the image, apparently no exif tags here
-            break;
+          return NORMAL; // got to the image, apparently no exif tags here
       }
     }
   }
 
-  // Parse exif if it exists. If it does, we have already checked that jpeglen
-  // is longer than exifStart + exifLen, so we can safely index the data
-  if (exif_len > 0) {
-    // The first two bytes of TIFF header are "II" if little-endian ("Intel")
-    // and "MM" if big-endian ("Motorola")
-    const bool isLE = (jpeg.getNext() == 'I');
-    jpeg.skipBytes(3); // +1 for the other I/M, +2 for 0x002a
+  return NORMAL;
 
-    auto readUint16Little = [](Reader &jpeg) -> uint16_t {
-      uint16_t val = uint16_t(jpeg.getNext());
-      val |= uint16_t(jpeg.getNext()) << 8;
-      return val;
-    };
-    auto readUint32Little = [](Reader &jpeg) -> uint32_t {
-      uint32_t val = uint32_t(jpeg.getNext());
-      val |= uint32_t(jpeg.getNext()) << 8;
-      val |= uint32_t(jpeg.getNext()) << 16;
-      val |= uint32_t(jpeg.getNext()) << 24;
-      return val;
-    };
-    auto readUint16Big = [](Reader &jpeg) -> uint16_t {
-      uint16_t val = uint16_t(jpeg.getNext()) << 8;
-      val |= uint16_t(jpeg.getNext());
-      return val;
-    };
-    auto readUint32Big = [](Reader &jpeg) -> uint32_t {
-      uint32_t val = uint32_t(jpeg.getNext()) << 24;
-      val |= uint32_t(jpeg.getNext()) << 16;
-      val |= uint32_t(jpeg.getNext()) << 8;
-      val |= uint32_t(jpeg.getNext());
-      return val;
-    };
-    // The first two bytes of TIFF header are "II" if little-endian ("Intel")
-    // and "MM" if big-endian ("Motorola")
-    auto readUint32 = [readUint32Little, readUint32Big, isLE](Reader &jpeg) -> uint32_t {
-      return isLE ? readUint32Little(jpeg) : readUint32Big(jpeg);
-    };
-    auto readUint16 = [readUint16Little, readUint16Big, isLE](Reader &jpeg) -> uint16_t {
-      return isLE ? readUint16Little(jpeg) : readUint16Big(jpeg);
-    };
-    // offset to the IFD0 (offset from beginning of TIFF header, II/MM,
-    // which is 8 bytes before where we are after reading the uint32)
-    jpeg.skipBytes(readUint32(jpeg) - 8);
+exif_found:
+  // Parse exif if it exists. The first two bytes of TIFF header are "II" if
+  // little-endian ("Intel") and "MM" if big-endian ("Motorola")
+  if (!jpeg.hasBytes(1)) return NORMAL;
+  const bool isLE = (jpeg.getNext() == 'I');
+  jpeg.skipBytes(3); // +1 for the other I/M, +2 for 0x002a
 
-    // Read the IFD0 ("Image File Directory 0")
-    // | NN |                     n entries in directory (2 bytes)
-    // | TT | tt | nnnn | vvvv |  entry:  tag (2b), data type (2b),
-    //                                    n components (4b), value/offset (4b)
-    if (jpeg.hasBytes(2)) {
-      uint16_t nEntries = readUint16(jpeg);
-      for (uint16_t i = 0; i < nEntries && jpeg.hasBytes(2); ++i) {
-        uint16_t tag = readUint16(jpeg);
-        // The entry is 12 bytes. We already read the 2 bytes for the tag.
-        jpeg.skipBytes(6); // skip 2 for the data type, skip 4 n components.
-        if (tag == 0x112) {
-          switch (readUint16(jpeg)) {  // orientation tag is always one uint16
-            case 1: return NORMAL;
-            case 2: return MIRROR_HORIZ;
-            case 3: return ROTATE_180;
-            case 4: return MIRROR_VERT;
-            case 5: return MIRROR_HORIZ_AND_ROTATE_270_CW;
-            case 6: return ROTATE_90_CW;
-            case 7: return MIRROR_HORIZ_AND_ROTATE_90_CW;
-            case 8: return ROTATE_270_CW;
-            default: return NORMAL;
-          }
-        } else {
-          jpeg.skipBytes(4); // skip the four bytes for the value
-        }
+  auto readUint16Little = [](Reader &jpeg) -> uint16_t {
+    uint16_t val = uint16_t(jpeg.getNext());
+    val |= uint16_t(jpeg.getNext()) << 8;
+    return val;
+  };
+  auto readUint32Little = [](Reader &jpeg) -> uint32_t {
+    uint32_t val = uint32_t(jpeg.getNext());
+    val |= uint32_t(jpeg.getNext()) << 8;
+    val |= uint32_t(jpeg.getNext()) << 16;
+    val |= uint32_t(jpeg.getNext()) << 24;
+    return val;
+  };
+  auto readUint16Big = [](Reader &jpeg) -> uint16_t {
+    uint16_t val = uint16_t(jpeg.getNext()) << 8;
+    val |= uint16_t(jpeg.getNext());
+    return val;
+  };
+  auto readUint32Big = [](Reader &jpeg) -> uint32_t {
+    uint32_t val = uint32_t(jpeg.getNext()) << 24;
+    val |= uint32_t(jpeg.getNext()) << 16;
+    val |= uint32_t(jpeg.getNext()) << 8;
+    val |= uint32_t(jpeg.getNext());
+    return val;
+  };
+  // The first two bytes of TIFF header are "II" if little-endian ("Intel")
+  // and "MM" if big-endian ("Motorola")
+  auto readUint32 = [readUint32Little, readUint32Big, isLE](Reader &jpeg) -> uint32_t {
+    return isLE ? readUint32Little(jpeg) : readUint32Big(jpeg);
+  };
+  auto readUint16 = [readUint16Little, readUint16Big, isLE](Reader &jpeg) -> uint16_t {
+    return isLE ? readUint16Little(jpeg) : readUint16Big(jpeg);
+  };
+  // offset to the IFD0 (offset from beginning of TIFF header, II/MM,
+  // which is 8 bytes before where we are after reading the uint32)
+  jpeg.skipBytes(readUint32(jpeg) - 8);
+
+  // Read the IFD0 ("Image File Directory 0")
+  // | NN |                     n entries in directory (2 bytes)
+  // | TT | tt | nnnn | vvvv |  entry:  tag (2b), data type (2b),
+  //                                    n components (4b), value/offset (4b)
+  if (!jpeg.hasBytes(2)) return NORMAL;
+  uint16_t nEntries = readUint16(jpeg);
+
+  for (uint16_t i = 0; i < nEntries && jpeg.hasBytes(2); ++i) {
+    uint16_t tag = readUint16(jpeg);
+    // The entry is 12 bytes. We already read the 2 bytes for the tag.
+    jpeg.skipBytes(6); // skip 2 for the data type, skip 4 n components.
+    if (tag == 0x112) {
+      switch (readUint16(jpeg)) {  // orientation tag is always one uint16
+        case 1: return NORMAL;
+        case 2: return MIRROR_HORIZ;
+        case 3: return ROTATE_180;
+        case 4: return MIRROR_VERT;
+        case 5: return MIRROR_HORIZ_AND_ROTATE_270_CW;
+        case 6: return ROTATE_90_CW;
+        case 7: return MIRROR_HORIZ_AND_ROTATE_90_CW;
+        case 8: return ROTATE_270_CW;
+        default: return NORMAL;
       }
+    } else {
+      jpeg.skipBytes(4); // skip the four bytes for the value
     }
   }
 
