@@ -92,6 +92,9 @@
             '<(GTK_Root)/include/freetype2',
             '<(GTK_Root)/lib/glib-2.0/include'
           ],
+          # node-gyp sets _HAS_EXCEPTIONS=0, which makes the MSVC STL abort
+          # instead of throwing (e.g. std::stod), bypassing our try/catch.
+          'defines!': ['_HAS_EXCEPTIONS=0'],
           'defines': [
             '_USE_MATH_DEFINES',  # for M_PI
             'NOMINMAX' # allow std::min/max to work
@@ -142,7 +145,8 @@
           'cflags+': ['-fvisibility=hidden'],
           'xcode_settings': {
             'GCC_SYMBOLS_PRIVATE_EXTERN': 'YES', # -fvisibility=hidden
-            'GCC_ENABLE_CPP_EXCEPTIONS': 'YES'
+            'GCC_ENABLE_CPP_EXCEPTIONS': 'YES',
+            'GCC_ENABLE_CPP_RTTI': 'YES' # -frtti, needed for exception handling on MacOS
           }
         }],
         ['with_jpeg=="true"', {
