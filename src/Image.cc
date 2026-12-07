@@ -626,6 +626,8 @@ Image::loadGIFFromBuffer(uint8_t *buf, unsigned len) {
     return CAIRO_STATUS_READ_ERROR;
   }
 
+  int colorMask = colormap->ColorCount - 1;
+
   int bgColor = 0;
   int alphaColor = get_gif_transparent_color(gif, i);
   if (gif->SColorMap) bgColor = (uint8_t) gif->SBackGroundColor;
@@ -641,9 +643,9 @@ Image::loadGIFFromBuffer(uint8_t *buf, unsigned len) {
     for (int y = 0; y < naturalHeight; ++y) {
       for (int x = 0; x < naturalWidth; ++x) {
         *dst_data = ((*src_data == alphaColor) ? 0 : 255) << 24
-          | colormap->Colors[*src_data].Red << 16
-          | colormap->Colors[*src_data].Green << 8
-          | colormap->Colors[*src_data].Blue;
+          | colormap->Colors[*src_data & colorMask].Red << 16
+          | colormap->Colors[*src_data & colorMask].Green << 8
+          | colormap->Colors[*src_data & colorMask].Blue;
 
         dst_data++;
         src_data++;
@@ -657,9 +659,9 @@ Image::loadGIFFromBuffer(uint8_t *buf, unsigned len) {
 
     uint32_t bgPixel =
       ((bgColor == alphaColor) ? 0 : 255) << 24
-      | colormap->Colors[bgColor].Red << 16
-      | colormap->Colors[bgColor].Green << 8
-      | colormap->Colors[bgColor].Blue;
+      | colormap->Colors[bgColor & colorMask].Red << 16
+      | colormap->Colors[bgColor & colorMask].Green << 8
+      | colormap->Colors[bgColor & colorMask].Blue;
 
     for (int y = 0; y < naturalHeight; ++y) {
       for (int x = 0; x < naturalWidth; ++x) {
@@ -671,9 +673,9 @@ Image::loadGIFFromBuffer(uint8_t *buf, unsigned len) {
             + (y - img->Top) * img->Width
             + (x - img->Left);
           *dst_data = ((*src_ptr == alphaColor) ? 0 : 255) << 24
-            | colormap->Colors[*src_ptr].Red << 16
-            | colormap->Colors[*src_ptr].Green << 8
-            | colormap->Colors[*src_ptr].Blue;
+            | colormap->Colors[*src_ptr & colorMask].Red << 16
+            | colormap->Colors[*src_ptr & colorMask].Green << 8
+            | colormap->Colors[*src_ptr & colorMask].Blue;
           dst_data++;
         }
       }
