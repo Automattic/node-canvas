@@ -16,6 +16,9 @@
         'src/register_font.cc',
         'src/FontParser.cc'
       ],
+      # node-gyp sets _HAS_EXCEPTIONS=0, which makes the MSVC STL abort
+      # instead of throwing (e.g. std::stod), bypassing our try/catch.
+      'defines!': ['_HAS_EXCEPTIONS=0'],
       'defines': [
         'HAVE_GIF',
         'HAVE_JPEG',
