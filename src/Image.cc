@@ -520,9 +520,11 @@ get_gif_transparent_color(GifFileType *gif, int frame) {
   ExtensionBlock *ext = gif->SavedImages[frame].ExtensionBlocks;
   int len = gif->SavedImages[frame].ExtensionBlockCount;
   for (int x = 0; x < len; ++x, ++ext) {
-    if ((ext->Function == GRAPHICS_EXT_FUNC_CODE) && (ext->Bytes[0] & 1)) {
-      return ext->Bytes[3] == 0 ? 0 : (uint8_t) ext->Bytes[3];
-    }
+    if (
+      ext->Function == GRAPHICS_EXT_FUNC_CODE &&
+      ext->ByteCount == 4 &&
+      (ext->Bytes[0] & 1)
+    ) return ext->Bytes[3];
   }
   return -1;
 }
