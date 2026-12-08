@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/) and this
 project adheres to [Semantic Versioning](http://semver.org/).
 
+(Unreleased)
+==================
+### Fixed
+* Fix the context becoming permanently unusable after a non-invertible transform, such as `scale(0, 1)` or `transform(0, 0, 0, 0.3, 0, 800)`. The transform is now kept as given, and drawing and path methods do nothing until it is invertible again, as in browsers. (#2437)
+* Setting `currentTransform` now replaces the transform instead of multiplying it into the current one.
+* `setTransform()` with non-finite arguments no longer resets the transform to identity.
+
 4.0.0-rc4
 ==================
 ### Added
