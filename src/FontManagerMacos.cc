@@ -4,14 +4,13 @@
 // - https://github.com/foliojs/font-manager
 // - https://searchfox.org/firefox-main/rev/30ea9a2fd7271e9c731df414bd80e46edc3190eb/gfx/thebes/CoreTextFontList.cpp
 
+#include "FontManagerMacos.h"
 #include <CoreText/CoreText.h>
 #include <vector>
 #include <array>
 #include <cstring>
 #include <iostream>
 #include <cmath>
-
-#include "FontManagerMacos.h"
 #include "Font.h"
 #include "unicode.h"
 

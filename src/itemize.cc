@@ -1,7 +1,7 @@
+#include "itemize.h"
 #include <vector>
 #include <cstdint>
 #include <algorithm>
-#include "itemize.h"
 
 void
 bidi_iterator_next(

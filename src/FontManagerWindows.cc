@@ -4,15 +4,13 @@
 // - https://searchfox.org/firefox-main/rev/e28b34ab33dbf49364999070168cbb7e11e8e5bd/gfx/thebes/gfxDWriteFontList.cpp
 // - https://searchfox.org/firefox-main/rev/e28b34ab33dbf49364999070168cbb7e11e8e5bd/gfx/thebes/gfxWindowsPlatform.cpp
 
+#include "FontManagerWindows.h"
 #include <windows.h>
 #include <dwrite.h>
-
 #include <vector>
 #include <memory>
 #include <cstring>
 #include <cwchar>
-
-#include "FontManagerWindows.h"
 #include "Font.h"
 #include "unicode.h"
 

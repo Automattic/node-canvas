@@ -1,8 +1,7 @@
 // Copyright (c) 2024 Caleb Hearon <caleb@chearon.net>
 
-#include <algorithm>
-
 #include "FontLayout.h"
+#include <algorithm>
 #include "Util.h"
 
 // Gets a code point from a UTF-16 string

@@ -1,8 +1,7 @@
 // Copyright (c) 2024 Caleb Hearon <caleb@chearon.net>
 
-#include <napi.h>
-
 #include "FontFaceSet.h"
+#include <napi.h>
 #include "InstanceData.h"
 
 FontFaceSet::FontFaceSet(Napi::CallbackInfo& info) :
