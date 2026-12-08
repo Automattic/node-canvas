@@ -3,7 +3,6 @@
 #pragma once
 
 #include <napi.h>
-#include <set>
 #include <unordered_map>
 
 #include "FontFace.h"
@@ -35,8 +34,5 @@ class FontFaceSet : public Napi::ObjectWrap<FontFaceSet> {
     std::vector<FontFaceSetEntry> facesData;
 
   private:
-    std::set<size_t> loading;
-    std::set<size_t> loaded;
-    std::set<size_t> failed;
     Napi::Env env;
 };
