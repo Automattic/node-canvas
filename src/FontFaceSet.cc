@@ -138,8 +138,6 @@ FontFaceSet::Delete(const Napi::CallbackInfo& info) {
     facesData[it->second].face = nullptr;
     facesData[it->second].ref.Reset();
     facesHash.erase(it);
-    loaded.erase(face->id);
-    failed.erase(face->id);
     return Napi::Boolean::New(env, true);
   } else {
     return Napi::Boolean::New(env, false);
