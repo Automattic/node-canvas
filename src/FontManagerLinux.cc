@@ -1,11 +1,9 @@
 // Copyright (c) 2025 Caleb Hearon <caleb@chearon.net>
 
+#include "FontManagerLinux.h"
 #include <dlfcn.h>
-
 #include <cstring>
 #include <unordered_set>
-
-#include "FontManagerLinux.h"
 #include "Font.h"
 #include "unicode.h"
 
