@@ -416,7 +416,10 @@ ImageSurface::loadGIFFromBuffer(uint8_t *buf, unsigned len) {
   uint8_t *src_data = (uint8_t*) gif->SavedImages[i].RasterBits;
   uint32_t *dst_data = (uint32_t*) data;
 
-  if (naturalWidth == img->Width && naturalHeight == img->Height) {
+  if (
+    naturalWidth == img->Width && naturalHeight == img->Height &&
+    img->Top == 0 && img->Left == 0
+  ) {
     for (int y = 0; y < naturalHeight; ++y) {
       for (int x = 0; x < naturalWidth; ++x) {
         *dst_data = ((*src_data == alphaColor) ? 0 : 255) << 24
@@ -429,7 +432,8 @@ ImageSurface::loadGIFFromBuffer(uint8_t *buf, unsigned len) {
       }
     }
   } else {
-    // Image does not take up whole "screen" so we need to fill-in the background
+    // Image frame does not take up whole "screen" and/or it's not placed at
+    // (0,0), so we need to position it correctly and fill-in the background
     int bottom = img->Top + img->Height;
     int right = img->Left + img->Width;
 
@@ -445,12 +449,14 @@ ImageSurface::loadGIFFromBuffer(uint8_t *buf, unsigned len) {
           *dst_data = bgPixel;
           dst_data++;
         } else {
-          *dst_data = ((*src_data == alphaColor) ? 0 : 255) << 24
-            | colormap->Colors[*src_data].Red << 16
-            | colormap->Colors[*src_data].Green << 8
-            | colormap->Colors[*src_data].Blue;
+          uint8_t *src_ptr = src_data
+            + (y - img->Top) * img->Width
+            + (x - img->Left);
+          *dst_data = ((*src_ptr == alphaColor) ? 0 : 255) << 24
+            | colormap->Colors[*src_ptr].Red << 16
+            | colormap->Colors[*src_ptr].Green << 8
+            | colormap->Colors[*src_ptr].Blue;
           dst_data++;
-          src_data++;
         }
       }
     }

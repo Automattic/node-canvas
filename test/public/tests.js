@@ -2793,6 +2793,7 @@ tests['transformed drawimage'] = function (ctx) {
 for (const filename of [
   'fire.gif',
   'gifgrid.gif',
+  'offset-full-size.gif',
   'porsche.gif',
   'solid2.gif',
   'treescap-interlaced.gif',
