@@ -10,9 +10,9 @@ const assertRejects = require('assert-rejects')
 const fs = require('fs')
 const path = require('path')
 
-const { createCanvas, loadImage, rsvgVersion, Image } = require('../')
+const { createCanvas, loadImage, gifVersion, rsvgVersion, Image } = require('../')
 const HAVE_SVG = rsvgVersion !== undefined
-
+const HAVE_GIF = gifVersion !== undefined
 
 const pngCheckers = path.join(__dirname, '/fixtures/checkers.png')
 const pngClock = path.join(__dirname, '/fixtures/clock.png')
@@ -609,6 +609,8 @@ describe('Image', function () {
   describe('GIF', function () {
     // https://github.com/Automattic/node-canvas/security/advisories/GHSA-qm5x-j6f2-x44w
     it('iterates an interlaced GIF by number of frame (not canvas) pixels', async function () {
+      if (!HAVE_GIF) this.skip()
+
       // This is an interlaced GIF with a screen canvas of 8x8, frame image of 4x4
       const gif = Buffer.from([
         0x47, 0x49, 0x46, 0x38, 0x37, 0x61, 0x08, 0x00, 0x08, 0x00, 0x81, 0x00,
@@ -648,6 +650,8 @@ describe('Image', function () {
 
     // https://github.com/Automattic/node-canvas/security/advisories/GHSA-qm5x-j6f2-x44w
     it('masks indices into the color map', async function () {
+      if (!HAVE_GIF) this.skip()
+
       // This is a GIF with a 32 bit color palette and indexes into 40
       const gif = Buffer.from([
         0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01, 0x00, 0x84, 0x00,
@@ -670,6 +674,8 @@ describe('Image', function () {
 
     // https://github.com/Automattic/node-canvas/security/advisories/GHSA-j8m2-w8rx-7fqv
     it('guards transparent read color by ByteCount', async function () {
+      if (!HAVE_GIF) this.skip()
+
       // This is a GIF with graphics control extension with block size = 1
       const gif = Buffer.from([
         0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x08, 0x00, 0x08, 0x00, 0xf0, 0x00,
