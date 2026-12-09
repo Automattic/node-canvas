@@ -47,12 +47,12 @@ on: workflow_dispatch
 
 jobs:
   Linux:
-    if: ${{ false }}
+    # if: ${{ false }}
     strategy:
       fail-fast: false
       matrix:
         node: [22]
-        canvas_tag: ["v3.2.4"] # e.g. "v2.6.1"
+        canvas_tag: ["v3.2.5"] # e.g. "v2.6.1"
         os: ["ubuntu-24.04", "ubuntu-24.04-arm"]
     name: ${{ matrix.canvas_tag }}, Node.js ${{ matrix.node }}, Linux
     runs-on: ${{ matrix.os }}
@@ -141,11 +141,12 @@ jobs:
             });
 
   macOS:
+    # if: ${{ false }}
     strategy:
       fail-fast: false
       matrix:
         node: [22]
-        canvas_tag: ["v3.2.4"] # e.g. "v2.6.1"
+        canvas_tag: ["v3.2.5"] # e.g. "v2.6.1"
         os:
           - runner: macos-15-large
           - runner: macos-15
@@ -224,12 +225,12 @@ jobs:
             });
 
   Win:
-    if: ${{ false }}
+    # if: ${{ false }}
     strategy:
       fail-fast: false
       matrix:
         node: [22]
-        canvas_tag: ["v3.2.4"] # e.g. "v2.6.1"
+        canvas_tag: ["v3.2.5"] # e.g. "v2.6.1"
     name: ${{ matrix.canvas_tag}}, Node.js ${{ matrix.node }}, Windows
     runs-on: windows-2022
     env:
