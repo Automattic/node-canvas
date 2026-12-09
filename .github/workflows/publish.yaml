@@ -1,0 +1,22 @@
+name: Publish
+on: workflow_dispatch
+
+permissions:
+  id-token: write  # Required for OIDC
+  contents: read
+
+jobs:
+  publish:
+    name: canvas
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Install
+        run: npm install
+      - name: Test
+        run: npm test
+      - name: Stage
+        run: npm stage publish --provenance --access public
