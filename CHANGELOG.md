@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/) and this
 project adheres to [Semantic Versioning](http://semver.org/).
 
+3.2.5
+==================
+### Fixed
+* Out-of-bounds read in GIF decoder, leading to heap exposure or process crash. See https://github.com/Automattic/node-canvas/security/advisories/GHSA-qm5x-j6f2-x44w and https://github.com/Automattic/node-canvas/security/advisories/GHSA-j8m2-w8rx-7fqv.
+* Out-of-bounds read in JPEG reader, leading to process crash with crafted JPEG. See https://github.com/Automattic/node-canvas/security/advisories/GHSA-qxvc-jj9g-m69g.
+* Interlaced GIFs were not decoded properly. [c8eb743](https://github.com/Automattic/node-canvas/commit/c8eb7435)
+* GIFs with offset frames or frames that extended past the right edge of the GIF screen were not decoded properly. [ca14341](https://github.com/Automattic/node-canvas/commit/ca143419)
+
 3.2.4
 ==================
 ### Fixed
