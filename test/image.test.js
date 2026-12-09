@@ -44,6 +44,13 @@ function jpegWithDimensions (source, width, height) {
   throw new Error('JPEG SOF0 marker not found')
 }
 
+function assertImageDataEquals (img, data) {
+  const ctx = createCanvas(img.width, img.height).getContext('2d')
+  ctx.drawImage(img, 0, 0)
+  const actualData = ctx.getImageData(0, 0, img.width, img.height).data
+  assert.strictEqual(String(actualData), String(data))
+}
+
 describe('Image', function () {
   it('Prototype and ctor are well-shaped, don\'t hit asserts on accessors (GH-803)', function () {
     const img = new Image()
@@ -452,7 +459,7 @@ describe('Image', function () {
         assert.strictEqual(img.width, 2)
         assert.strictEqual(img.height, 2)
 
-        testImgd(img, [
+        assertImageDataEquals(img, [
           0, 0, 255, 255,
           0, 255, 0, 255,
           255, 0, 0, 255,
@@ -473,7 +480,7 @@ describe('Image', function () {
         assert.strictEqual(img.width, 4)
         assert.strictEqual(img.height, 2)
 
-        testImgd(img, [
+        assertImageDataEquals(img, [
           0, 0, 255, 255,
           0, 255, 0, 255,
           255, 0, 0, 255,
@@ -498,7 +505,7 @@ describe('Image', function () {
         assert.strictEqual(img.width, 1)
         assert.strictEqual(img.height, 1)
 
-        testImgd(img, [
+        assertImageDataEquals(img, [
           255, 0, 0, 255
         ])
 
@@ -516,7 +523,7 @@ describe('Image', function () {
         assert.strictEqual(img.width, 1)
         assert.strictEqual(img.height, 2)
 
-        testImgd(img, [
+        assertImageDataEquals(img, [
           255, 0, 0, 255,
           0, 255, 0, 255
         ])
@@ -641,13 +648,6 @@ describe('Image', function () {
       const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', ihdr), starved])
       await assert.rejects(loadImage(png))   // clean error, not a process crash
     })
-
-    function testImgd (img, data) {
-      const ctx = createCanvas(img.width, img.height).getContext('2d')
-      ctx.drawImage(img, 0, 0)
-      const actualData = ctx.getImageData(0, 0, img.width, img.height).data
-      assert.strictEqual(String(actualData), String(data))
-    }
   })
 
   it('rejects a JPEG whose EXIF IFD0 offset overflows the reader (GHSA: EXIF OOB read)', async function () {
