@@ -2782,6 +2782,28 @@ tests['transformed drawimage'] = function (ctx) {
   ctx.drawImage(ctx.canvas, 0, 0)
 }
 
+for (const filename of [
+  'fire.gif',
+  'gifgrid.gif',
+  'porsche.gif',
+  'solid2.gif',
+  'treescap-interlaced.gif',
+  'treescap.gif',
+  'welcome2.gif',
+  'x-trans.gif'
+]) {
+  tests[`GIF ${filename}`] = function (ctx, done) {
+    const img = new Image()
+    img.onload = function () {
+      const scale = Math.min(1, 200 / img.width, 200 / img.height)
+      ctx.drawImage(img, 0, 0, img.width * scale, img.height * scale)
+      done()
+    }
+    img.onerror = done
+    img.src = imageSrc(`gif/${filename}`)
+  }
+}
+
 // https://github.com/noell/jpg-exif-test-images
 for (let n = 1; n <= 8; n++) {
   tests[`exif orientation ${n}`] = function (ctx, done) {

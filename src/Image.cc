@@ -634,67 +634,41 @@ Image::loadGIFFromBuffer(uint8_t *buf, unsigned len) {
   uint8_t *src_data = (uint8_t*) gif->SavedImages[i].RasterBits;
   uint32_t *dst_data = (uint32_t*) data;
 
-  if (!gif->Image.Interlace) {
-    if (naturalWidth == img->Width && naturalHeight == img->Height) {
-      for (int y = 0; y < naturalHeight; ++y) {
-        for (int x = 0; x < naturalWidth; ++x) {
+  if (naturalWidth == img->Width && naturalHeight == img->Height) {
+    for (int y = 0; y < naturalHeight; ++y) {
+      for (int x = 0; x < naturalWidth; ++x) {
+        *dst_data = ((*src_data == alphaColor) ? 0 : 255) << 24
+          | colormap->Colors[*src_data].Red << 16
+          | colormap->Colors[*src_data].Green << 8
+          | colormap->Colors[*src_data].Blue;
+
+        dst_data++;
+        src_data++;
+      }
+    }
+  } else {
+    // Image does not take up whole "screen" so we need to fill-in the background
+    int bottom = img->Top + img->Height;
+    int right = img->Left + img->Width;
+
+    uint32_t bgPixel =
+      ((bgColor == alphaColor) ? 0 : 255) << 24
+      | colormap->Colors[bgColor].Red << 16
+      | colormap->Colors[bgColor].Green << 8
+      | colormap->Colors[bgColor].Blue;
+
+    for (int y = 0; y < naturalHeight; ++y) {
+      for (int x = 0; x < naturalWidth; ++x) {
+        if (y < img->Top || y >= bottom || x < img->Left || x >= right) {
+          *dst_data = bgPixel;
+          dst_data++;
+        } else {
           *dst_data = ((*src_data == alphaColor) ? 0 : 255) << 24
             | colormap->Colors[*src_data].Red << 16
             | colormap->Colors[*src_data].Green << 8
             | colormap->Colors[*src_data].Blue;
-
           dst_data++;
           src_data++;
-        }
-      }
-    } else {
-      // Image does not take up whole "screen" so we need to fill-in the background
-      int bottom = img->Top + img->Height;
-      int right = img->Left + img->Width;
-
-      uint32_t bgPixel =
-        ((bgColor == alphaColor) ? 0 : 255) << 24
-        | colormap->Colors[bgColor].Red << 16
-        | colormap->Colors[bgColor].Green << 8
-        | colormap->Colors[bgColor].Blue;
-
-      for (int y = 0; y < naturalHeight; ++y) {
-        for (int x = 0; x < naturalWidth; ++x) {
-          if (y < img->Top || y >= bottom || x < img->Left || x >= right) {
-            *dst_data = bgPixel;
-            dst_data++;
-          } else {
-            *dst_data = ((*src_data == alphaColor) ? 0 : 255) << 24
-              | colormap->Colors[*src_data].Red << 16
-              | colormap->Colors[*src_data].Green << 8
-              | colormap->Colors[*src_data].Blue;
-            dst_data++;
-            src_data++;
-          }
-        }
-      }
-    }
-  } else {
-    // Image is interlaced so that it streams nice over 14.4k and 28.8k modems :)
-    // We first load in 1/8 of the image, followed by another 1/8, followed by
-    // 1/4 and finally the remaining 1/2.
-    int ioffs[] = { 0, 4, 2, 1 };
-    int ijumps[] = { 8, 8, 4, 2 };
-
-    uint8_t *src_ptr = src_data;
-    uint32_t *dst_ptr;
-
-    for(int z = 0; z < 4; z++) {
-      for(int y = ioffs[z]; y < naturalHeight; y += ijumps[z]) {
-        dst_ptr = dst_data + naturalWidth * y;
-        for(int x = 0; x < naturalWidth; ++x) {
-          *dst_ptr = ((*src_ptr == alphaColor) ? 0 : 255) << 24
-            | (colormap->Colors[*src_ptr].Red) << 16
-            | (colormap->Colors[*src_ptr].Green) << 8
-            | (colormap->Colors[*src_ptr].Blue);
-
-          dst_ptr++;
-          src_ptr++;
         }
       }
     }
