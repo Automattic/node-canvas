@@ -13,6 +13,7 @@ const { Readable } = require('stream')
 const {
   createCanvas,
   createImageData,
+  DOMMatrix,
   loadImage,
   Canvas,
   ImageData,
@@ -1250,6 +1251,148 @@ describe('Canvas', function () {
 
     ctx.setTransform(mat3.a, mat3.b, mat3.c, mat3.d, mat3.e, mat3.f)
     assert.deepEqual(mat3, ctx.getTransform())
+  })
+
+  it('Context2d#currentTransform replaces the transform', function () {
+    const canvas = createCanvas(20, 20)
+    const ctx = canvas.getContext('2d')
+
+    ctx.scale(2, 3)
+    ctx.currentTransform = new DOMMatrix([1, 0, 0, 1, 5, 6])
+    const mat = ctx.getTransform()
+    assert.deepEqual([mat.a, mat.b, mat.c, mat.d, mat.e, mat.f], [1, 0, 0, 1, 5, 6])
+  })
+
+  describe('non-invertible transforms', function () {
+    function isBlank (ctx) {
+      const { data } = ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height)
+      return data.every(v => v === 0)
+    }
+
+    function matrixOf (ctx) {
+      const m = ctx.getTransform()
+      return [m.a, m.b, m.c, m.d, m.e, m.f]
+    }
+
+    it('keeps the context usable after scale(0, 0)', function () {
+      const canvas = createCanvas(20, 20)
+      const ctx = canvas.getContext('2d')
+
+      ctx.scale(0, 0)
+      ctx.resetTransform()
+      ctx.fillStyle = '#f00'
+      ctx.fillRect(0, 0, 20, 20)
+      assert.deepEqual(Array.from(ctx.getImageData(10, 10, 1, 1).data), [255, 0, 0, 255])
+    })
+
+    it('keeps the context usable after transform() with a zero determinant (#2437)', function () {
+      const canvas = createCanvas(20, 20)
+      const ctx = canvas.getContext('2d')
+
+      ctx.transform(0, 0, 0, 0.3, 0, 800)
+      assert.deepEqual(matrixOf(ctx), [0, 0, 0, 0.3, 0, 800])
+
+      ctx.setTransform(1, 0, 0, 1, 2, 3)
+      assert.deepEqual(matrixOf(ctx), [1, 0, 0, 1, 2, 3])
+
+      ctx.resetTransform()
+      assert.deepEqual(matrixOf(ctx), [1, 0, 0, 1, 0, 0])
+    })
+
+    it('keeps the context usable after setTransform() with a non-invertible matrix', function () {
+      const canvas = createCanvas(20, 20)
+      const ctx = canvas.getContext('2d')
+
+      ctx.setTransform(new DOMMatrix([0, 0, 0, 0, 0, 0]))
+      assert.deepEqual(matrixOf(ctx), [0, 0, 0, 0, 0, 0])
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.fillRect(0, 0, 20, 20)
+      assert.strictEqual(isBlank(ctx), false)
+    })
+
+    it('reports the non-invertible matrix and keeps composing with it', function () {
+      const canvas = createCanvas(20, 20)
+      const ctx = canvas.getContext('2d')
+
+      ctx.translate(5, 6)
+      ctx.scale(0, 2)
+      assert.deepEqual(matrixOf(ctx), [0, 0, 0, 2, 5, 6])
+      ctx.translate(1, 1)
+      assert.deepEqual(matrixOf(ctx), [0, 0, 0, 2, 5, 8])
+      ctx.scale(3, 3)
+      assert.deepEqual(matrixOf(ctx), [0, 0, 0, 6, 5, 8])
+    })
+
+    it('does not draw while the transform is not invertible', function () {
+      const canvas = createCanvas(20, 20)
+      const ctx = canvas.getContext('2d')
+      ctx.fillStyle = '#f00'
+      ctx.strokeStyle = '#f00'
+      ctx.lineWidth = 4
+
+      ctx.scale(0, 1)
+      ctx.fillRect(0, 0, 20, 20)
+      ctx.strokeRect(2, 2, 16, 16)
+      ctx.fillText('hello', 0, 15)
+      ctx.strokeText('hello', 0, 15)
+      ctx.drawImage(createCanvas(5, 5), 0, 0, 20, 20)
+      ctx.beginPath()
+      ctx.rect(0, 0, 20, 20)
+      ctx.fill()
+      ctx.stroke()
+      assert.strictEqual(isBlank(ctx), true)
+    })
+
+    it('ignores path methods while the transform is not invertible', function () {
+      const canvas = createCanvas(20, 20)
+      const ctx = canvas.getContext('2d')
+      ctx.fillStyle = '#f00'
+
+      ctx.beginPath()
+      ctx.save()
+      ctx.scale(0, 0)
+      ctx.moveTo(0, 0)
+      ctx.lineTo(20, 0)
+      ctx.lineTo(20, 20)
+      ctx.rect(0, 0, 20, 20)
+      ctx.roundRect(0, 0, 20, 20, 2)
+      ctx.arc(10, 10, 5, 0, Math.PI * 2)
+      ctx.arcTo(0, 0, 20, 20, 5)
+      ctx.ellipse(10, 10, 5, 3, 0, 0, Math.PI * 2)
+      ctx.bezierCurveTo(0, 0, 20, 20, 20, 0)
+      ctx.quadraticCurveTo(0, 20, 20, 20)
+      assert.strictEqual(ctx.isPointInPath(10, 10), false)
+      ctx.restore()
+
+      ctx.fill()
+      assert.strictEqual(isBlank(ctx), true)
+    })
+
+    it('still validates path arguments while the transform is not invertible', function () {
+      const ctx = createCanvas(20, 20).getContext('2d')
+      ctx.scale(0, 0)
+      assert.throws(() => ctx.arc(10, 10, -1, 0, Math.PI), RangeError)
+      assert.throws(() => ctx.roundRect(0, 0, 10, 10, [1, 2, 3, 4, 5]), RangeError)
+    })
+
+    it('restores the previous transform after save() and restore()', function () {
+      const canvas = createCanvas(20, 20)
+      const ctx = canvas.getContext('2d')
+      ctx.fillStyle = '#f00'
+
+      ctx.translate(1, 2)
+      ctx.save()
+      ctx.scale(0, 0)
+      ctx.save()
+      ctx.resetTransform()
+      ctx.restore()
+      assert.deepEqual(matrixOf(ctx), [0, 0, 0, 0, 1, 2])
+      ctx.restore()
+      assert.deepEqual(matrixOf(ctx), [1, 0, 0, 1, 1, 2])
+
+      ctx.fillRect(0, 0, 20, 20)
+      assert.deepEqual(Array.from(ctx.getImageData(10, 10, 1, 1).data), [255, 0, 0, 255])
+    })
   })
 
   it('Context2d#createImageData(ImageData)', function () {
