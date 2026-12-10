@@ -12,6 +12,14 @@ project adheres to [Semantic Versioning](http://semver.org/).
 * Setting `currentTransform` now replaces the transform instead of multiplying it into the current one.
 * `setTransform()` with non-finite arguments no longer resets the transform to identity.
 
+4.0.0-rc5
+==================
+### Fixed
+* Out-of-bounds read in GIF decoder, leading to heap exposure or process crash. See https://github.com/Automattic/node-canvas/security/advisories/GHSA-qm5x-j6f2-x44w and https://github.com/Automattic/node-canvas/security/advisories/GHSA-j8m2-w8rx-7fqv.
+* Out-of-bounds read in JPEG reader, leading to process crash with crafted JPEG. See https://github.com/Automattic/node-canvas/security/advisories/GHSA-qxvc-jj9g-m69g.
+* Interlaced GIFs were not decoded properly. [ee570e6](https://github.com/Automattic/node-canvas/commit/ee570e6cc796e8fd65cc7deeebb17ccb7120e2d7)
+* GIFs with offset frames or frames that extended past the right edge of the GIF screen were not decoded properly. [7053eee](https://github.com/Automattic/node-canvas/commit/7053eee55adb8394ffeebac9795a88dd20baa799)
+
 4.0.0-rc4
 ==================
 ### Added

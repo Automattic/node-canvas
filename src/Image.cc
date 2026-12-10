@@ -307,9 +307,11 @@ get_gif_transparent_color(GifFileType *gif, int frame) {
   ExtensionBlock *ext = gif->SavedImages[frame].ExtensionBlocks;
   int len = gif->SavedImages[frame].ExtensionBlockCount;
   for (int x = 0; x < len; ++x, ++ext) {
-    if ((ext->Function == GRAPHICS_EXT_FUNC_CODE) && (ext->Bytes[0] & 1)) {
-      return ext->Bytes[3] == 0 ? 0 : (uint8_t) ext->Bytes[3];
-    }
+    if (
+      ext->Function == GRAPHICS_EXT_FUNC_CODE &&
+      ext->ByteCount == 4 &&
+      (ext->Bytes[0] & 1)
+    ) return ext->Bytes[3];
   }
   return -1;
 }
@@ -408,6 +410,8 @@ ImageSurface::loadGIFFromBuffer(uint8_t *buf, unsigned len) {
     return CAIRO_STATUS_READ_ERROR;
   }
 
+  int colorMask = colormap->ColorCount - 1;
+
   int bgColor = 0;
   int alphaColor = get_gif_transparent_color(gif, i);
   if (gif->SColorMap) bgColor = (uint8_t) gif->SBackGroundColor;
@@ -416,67 +420,47 @@ ImageSurface::loadGIFFromBuffer(uint8_t *buf, unsigned len) {
   uint8_t *src_data = (uint8_t*) gif->SavedImages[i].RasterBits;
   uint32_t *dst_data = (uint32_t*) data;
 
-  if (!gif->Image.Interlace) {
-    if (naturalWidth == img->Width && naturalHeight == img->Height) {
-      for (int y = 0; y < naturalHeight; ++y) {
-        for (int x = 0; x < naturalWidth; ++x) {
-          *dst_data = ((*src_data == alphaColor) ? 0 : 255) << 24
-            | colormap->Colors[*src_data].Red << 16
-            | colormap->Colors[*src_data].Green << 8
-            | colormap->Colors[*src_data].Blue;
+  if (
+    naturalWidth == img->Width && naturalHeight == img->Height &&
+    img->Top == 0 && img->Left == 0
+  ) {
+    for (int y = 0; y < naturalHeight; ++y) {
+      for (int x = 0; x < naturalWidth; ++x) {
+        *dst_data = ((*src_data == alphaColor) ? 0 : 255) << 24
+          | colormap->Colors[*src_data & colorMask].Red << 16
+          | colormap->Colors[*src_data & colorMask].Green << 8
+          | colormap->Colors[*src_data & colorMask].Blue;
 
-          dst_data++;
-          src_data++;
-        }
-      }
-    } else {
-      // Image does not take up whole "screen" so we need to fill-in the background
-      int bottom = img->Top + img->Height;
-      int right = img->Left + img->Width;
-
-      uint32_t bgPixel =
-        ((bgColor == alphaColor) ? 0 : 255) << 24
-        | colormap->Colors[bgColor].Red << 16
-        | colormap->Colors[bgColor].Green << 8
-        | colormap->Colors[bgColor].Blue;
-
-      for (int y = 0; y < naturalHeight; ++y) {
-        for (int x = 0; x < naturalWidth; ++x) {
-          if (y < img->Top || y >= bottom || x < img->Left || x >= right) {
-            *dst_data = bgPixel;
-            dst_data++;
-          } else {
-            *dst_data = ((*src_data == alphaColor) ? 0 : 255) << 24
-              | colormap->Colors[*src_data].Red << 16
-              | colormap->Colors[*src_data].Green << 8
-              | colormap->Colors[*src_data].Blue;
-            dst_data++;
-            src_data++;
-          }
-        }
+        dst_data++;
+        src_data++;
       }
     }
   } else {
-    // Image is interlaced so that it streams nice over 14.4k and 28.8k modems :)
-    // We first load in 1/8 of the image, followed by another 1/8, followed by
-    // 1/4 and finally the remaining 1/2.
-    int ioffs[] = { 0, 4, 2, 1 };
-    int ijumps[] = { 8, 8, 4, 2 };
+    // Image frame does not take up whole "screen" and/or it's not placed at
+    // (0,0), so we need to position it correctly and fill-in the background
+    int bottom = img->Top + img->Height;
+    int right = img->Left + img->Width;
 
-    uint8_t *src_ptr = src_data;
-    uint32_t *dst_ptr;
+    uint32_t bgPixel =
+      ((bgColor == alphaColor) ? 0 : 255) << 24
+      | colormap->Colors[bgColor & colorMask].Red << 16
+      | colormap->Colors[bgColor & colorMask].Green << 8
+      | colormap->Colors[bgColor & colorMask].Blue;
 
-    for(int z = 0; z < 4; z++) {
-      for(int y = ioffs[z]; y < naturalHeight; y += ijumps[z]) {
-        dst_ptr = dst_data + naturalWidth * y;
-        for(int x = 0; x < naturalWidth; ++x) {
-          *dst_ptr = ((*src_ptr == alphaColor) ? 0 : 255) << 24
-            | (colormap->Colors[*src_ptr].Red) << 16
-            | (colormap->Colors[*src_ptr].Green) << 8
-            | (colormap->Colors[*src_ptr].Blue);
-
-          dst_ptr++;
-          src_ptr++;
+    for (int y = 0; y < naturalHeight; ++y) {
+      for (int x = 0; x < naturalWidth; ++x) {
+        if (y < img->Top || y >= bottom || x < img->Left || x >= right) {
+          *dst_data = bgPixel;
+          dst_data++;
+        } else {
+          uint8_t *src_ptr = src_data
+            + (y - img->Top) * img->Width
+            + (x - img->Left);
+          *dst_data = ((*src_ptr == alphaColor) ? 0 : 255) << 24
+            | colormap->Colors[*src_ptr & colorMask].Red << 16
+            | colormap->Colors[*src_ptr & colorMask].Green << 8
+            | colormap->Colors[*src_ptr & colorMask].Blue;
+          dst_data++;
         }
       }
     }
@@ -548,16 +532,24 @@ class BufferReader : public ImageSurface::Reader {
 public:
   BufferReader(uint8_t* buf, unsigned len) : _buf(buf), _len(len), _idx(0) {}
 
-  bool hasBytes(unsigned n) const override { return (_idx + n - 1 < _len); }
+  bool hasBytes(unsigned n) const override {
+    return n <= _len - _idx;
+  }
 
   uint8_t getNext() override {
     return _buf[_idx++];
   }
 
-  void skipBytes(unsigned n) override { _idx += n; }
+  void skipBytes(unsigned n) override {
+    if (n < _len - _idx) {
+      _idx += n;
+    } else {
+      _idx = _len;
+    }
+  }
 
 private:
-  uint8_t* _buf;  // we do not own this
+  uint8_t* _buf; // we do not own this
   unsigned _len;
   unsigned _idx;
 };
@@ -570,7 +562,9 @@ public:
     fseek(_stream, 0, SEEK_SET);
   }
 
-  bool hasBytes(unsigned n) const override { return (_idx + n - 1 < _len); }
+  bool hasBytes(unsigned n) const override {
+    return n <= _len - _idx;
+  }
 
   uint8_t getNext() override {
     ++_idx;
@@ -578,7 +572,11 @@ public:
   }
 
   void skipBytes(unsigned n) override {
-    _idx += n;
+    if (n < _len - _idx) {
+      _idx += n;
+    } else {
+      _idx = _len;
+    }
     fseek(_stream, _idx, SEEK_SET);
   }
 
@@ -988,8 +986,7 @@ ImageSurface::getExifOrientation(Reader& jpeg) {
 
   // Find the Exif tag (if it exists)
   int exif_len = 0;
-  bool done = false;
-  while (!done && jpeg.hasBytes(1)) {
+  while (jpeg.hasBytes(1)) {
     while (jpeg.hasBytes(1) && jpeg.getNext() != 0xff) {
       // noop
     }
@@ -997,7 +994,7 @@ ImageSurface::getExifOrientation(Reader& jpeg) {
       uint8_t tag = jpeg.getNext();
       switch (tag) {
         case kJpegStartOfImage:
-          break;  // beginning of file, no extra bytes
+          break; // beginning of file, no extra bytes
         case kJpegRestartInterval:
           jpeg.skipBytes(4);
           break;
@@ -1014,7 +1011,9 @@ ImageSurface::getExifOrientation(Reader& jpeg) {
             tag_len |= jpeg.getNext();
             // The tag length includes the two bytes for the length
             uint16_t tag_content_len = std::max(0, tag_len - 2);
-            if (tag != kJpegApp1 || !jpeg.hasBytes(tag_content_len)) {
+            // Tag length goes beyond EOF
+            if (!jpeg.hasBytes(tag_content_len)) return NORMAL;
+            if (tag != kJpegApp1) {
               jpeg.skipBytes(tag_content_len); // skip JPEG tags we ignore.
             } else if (!jpeg.hasBytes(6)) {
               jpeg.skipBytes(tag_content_len); // too short to have "Exif\0\0"
@@ -1023,94 +1022,94 @@ ImageSurface::getExifOrientation(Reader& jpeg) {
                   jpeg.getNext() == 'i' && jpeg.getNext() == 'f' &&
                   jpeg.getNext() == '\0' && jpeg.getNext() == '\0') {
                   exif_len = tag_content_len - 6;
-                  done = true;
+                  goto exif_found;
               } else {
                 jpeg.skipBytes(tag_content_len); // too short to have "Exif\0\0"
               }
             }
           } else {
-            done = true;  // shouldn't happen: corrupt file or we have a bug
+            return NORMAL; // shouldn't happen: corrupt file or we have a bug
           }
           break;
         }
         case kJpegStartOfScan:
         default:
-            done = true;  // got to the image, apparently no exif tags here
-            break;
+          return NORMAL; // got to the image, apparently no exif tags here
       }
     }
   }
 
-  // Parse exif if it exists. If it does, we have already checked that jpeglen
-  // is longer than exifStart + exifLen, so we can safely index the data
-  if (exif_len > 0) {
-    // The first two bytes of TIFF header are "II" if little-endian ("Intel")
-    // and "MM" if big-endian ("Motorola")
-    const bool isLE = (jpeg.getNext() == 'I');
-    jpeg.skipBytes(3);  // +1 for the other I/M, +2 for 0x002a
+  return NORMAL;
 
-    auto readUint16Little = [](Reader &jpeg) -> uint16_t {
-      uint16_t val = uint16_t(jpeg.getNext());
-      val |= uint16_t(jpeg.getNext()) << 8;
-      return val;
-    };
-    auto readUint32Little = [](Reader &jpeg) -> uint32_t {
-      uint32_t val = uint32_t(jpeg.getNext());
-      val |= uint32_t(jpeg.getNext()) << 8;
-      val |= uint32_t(jpeg.getNext()) << 16;
-      val |= uint32_t(jpeg.getNext()) << 24;
-      return val;
-    };
-    auto readUint16Big = [](Reader &jpeg) -> uint16_t {
-      uint16_t val = uint16_t(jpeg.getNext()) << 8;
-      val |= uint16_t(jpeg.getNext());
-      return val;
-    };
-    auto readUint32Big = [](Reader &jpeg) -> uint32_t {
-      uint32_t val = uint32_t(jpeg.getNext()) << 24;
-      val |= uint32_t(jpeg.getNext()) << 16;
-      val |= uint32_t(jpeg.getNext()) << 8;
-      val |= uint32_t(jpeg.getNext());
-      return val;
-    };
-    // The first two bytes of TIFF header are "II" if little-endian ("Intel")
-    // and "MM" if big-endian ("Motorola")
-    auto readUint32 = [readUint32Little, readUint32Big, isLE](Reader &jpeg) -> uint32_t {
-      return isLE ? readUint32Little(jpeg) : readUint32Big(jpeg);
-    };
-    auto readUint16 = [readUint16Little, readUint16Big, isLE](Reader &jpeg) -> uint16_t {
-      return isLE ? readUint16Little(jpeg) : readUint16Big(jpeg);
-    };
-    // offset to the IFD0 (offset from beginning of TIFF header, II/MM,
-    // which is 8 bytes before where we are after reading the uint32)
-    jpeg.skipBytes(readUint32(jpeg) - 8);
+exif_found:
+  // Parse exif if it exists. The first two bytes of TIFF header are "II" if
+  // little-endian ("Intel") and "MM" if big-endian ("Motorola")
+  if (!jpeg.hasBytes(1)) return NORMAL;
+  const bool isLE = (jpeg.getNext() == 'I');
+  jpeg.skipBytes(3); // +1 for the other I/M, +2 for 0x002a
 
-    // Read the IFD0 ("Image File Directory 0")
-    // | NN |                     n entries in directory (2 bytes)
-    // | TT | tt | nnnn | vvvv |  entry:  tag (2b), data type (2b),
-    //                                    n components (4b), value/offset (4b)
-    if (jpeg.hasBytes(2)) {
-      uint16_t nEntries = readUint16(jpeg);
-      for (uint16_t i = 0;  i < nEntries && jpeg.hasBytes(2);  ++i) {
-        uint16_t tag = readUint16(jpeg);
-        // The entry is 12 bytes. We already read the 2 bytes for the tag.
-        jpeg.skipBytes(6);  // skip 2 for the data type, skip 4 n components.
-        if (tag == 0x112) {
-          switch (readUint16(jpeg)) {  // orientation tag is always one uint16
-            case 1: return NORMAL;
-            case 2: return MIRROR_HORIZ;
-            case 3: return ROTATE_180;
-            case 4: return MIRROR_VERT;
-            case 5: return MIRROR_HORIZ_AND_ROTATE_270_CW;
-            case 6: return ROTATE_90_CW;
-            case 7: return MIRROR_HORIZ_AND_ROTATE_90_CW;
-            case 8: return ROTATE_270_CW;
-            default: return NORMAL;
-          }
-        } else {
-          jpeg.skipBytes(4);  // skip the four bytes for the value
-        }
+  auto readUint16Little = [](Reader &jpeg) -> uint16_t {
+    uint16_t val = uint16_t(jpeg.getNext());
+    val |= uint16_t(jpeg.getNext()) << 8;
+    return val;
+  };
+  auto readUint32Little = [](Reader &jpeg) -> uint32_t {
+    uint32_t val = uint32_t(jpeg.getNext());
+    val |= uint32_t(jpeg.getNext()) << 8;
+    val |= uint32_t(jpeg.getNext()) << 16;
+    val |= uint32_t(jpeg.getNext()) << 24;
+    return val;
+  };
+  auto readUint16Big = [](Reader &jpeg) -> uint16_t {
+    uint16_t val = uint16_t(jpeg.getNext()) << 8;
+    val |= uint16_t(jpeg.getNext());
+    return val;
+  };
+  auto readUint32Big = [](Reader &jpeg) -> uint32_t {
+    uint32_t val = uint32_t(jpeg.getNext()) << 24;
+    val |= uint32_t(jpeg.getNext()) << 16;
+    val |= uint32_t(jpeg.getNext()) << 8;
+    val |= uint32_t(jpeg.getNext());
+    return val;
+  };
+  // The first two bytes of TIFF header are "II" if little-endian ("Intel")
+  // and "MM" if big-endian ("Motorola")
+  auto readUint32 = [readUint32Little, readUint32Big, isLE](Reader &jpeg) -> uint32_t {
+    return isLE ? readUint32Little(jpeg) : readUint32Big(jpeg);
+  };
+  auto readUint16 = [readUint16Little, readUint16Big, isLE](Reader &jpeg) -> uint16_t {
+    return isLE ? readUint16Little(jpeg) : readUint16Big(jpeg);
+  };
+  // offset to the IFD0 (offset from beginning of TIFF header, II/MM,
+  // which is 8 bytes before where we are after reading the uint32)
+  jpeg.skipBytes(readUint32(jpeg) - 8);
+
+  // Read the IFD0 ("Image File Directory 0")
+  // | NN |                     n entries in directory (2 bytes)
+  // | TT | tt | nnnn | vvvv |  entry:  tag (2b), data type (2b),
+  //                                    n components (4b), value/offset (4b)
+  if (!jpeg.hasBytes(2)) return NORMAL;
+  uint16_t nEntries = readUint16(jpeg);
+
+  for (uint16_t i = 0; i < nEntries && jpeg.hasBytes(2); ++i) {
+    uint16_t tag = readUint16(jpeg);
+    // The entry is 12 bytes. We already read the 2 bytes for the tag.
+    jpeg.skipBytes(6); // skip 2 for the data type, skip 4 n components.
+    if (!jpeg.hasBytes(2)) return NORMAL;
+    if (tag == 0x112) {
+      switch (readUint16(jpeg)) {  // orientation tag is always one uint16
+        case 1: return NORMAL;
+        case 2: return MIRROR_HORIZ;
+        case 3: return ROTATE_180;
+        case 4: return MIRROR_VERT;
+        case 5: return MIRROR_HORIZ_AND_ROTATE_270_CW;
+        case 6: return ROTATE_90_CW;
+        case 7: return MIRROR_HORIZ_AND_ROTATE_90_CW;
+        case 8: return ROTATE_270_CW;
+        default: return NORMAL;
       }
+    } else {
+      jpeg.skipBytes(4); // skip the four bytes for the value
     }
   }
 
@@ -1154,7 +1153,7 @@ ImageSurface::rotatePixels(uint8_t* pixels, size_t width, size_t height, unsigne
                     Orientation orientation) {
   auto swapPixel = [channels](uint8_t* pixels, size_t src_idx, size_t dst_idx) {
     uint8_t tmp;
-    for (unsigned i = 0;  i < channels;  ++i) {
+    for (unsigned i = 0; i < channels; ++i) {
       tmp = pixels[src_idx + i];
       pixels[src_idx + i] = pixels[dst_idx + i];
       pixels[dst_idx + i] = tmp;
@@ -1162,9 +1161,9 @@ ImageSurface::rotatePixels(uint8_t* pixels, size_t width, size_t height, unsigne
   };
 
   auto mirrorHoriz = [swapPixel](uint8_t* pixels, size_t width, size_t height, unsigned channels) {
-    size_t midX = width / 2;  // ok to truncate if odd, since we don't swap a center pixel
-    for (size_t y = 0;  y < height;  ++y) {
-      for (size_t x = 0;  x < midX;  ++x) {
+    size_t midX = width / 2; // ok to truncate if odd, since we don't swap a center pixel
+    for (size_t y = 0; y < height; ++y) {
+      for (size_t x = 0; x < midX; ++x) {
         size_t orig_idx = (y * width + x) * channels;
         size_t new_idx = (y * width + width - 1 - x) * channels;
         swapPixel(pixels, orig_idx, new_idx);
@@ -1173,9 +1172,9 @@ ImageSurface::rotatePixels(uint8_t* pixels, size_t width, size_t height, unsigne
   };
 
   auto mirrorVert = [swapPixel](uint8_t* pixels, size_t width, size_t height, unsigned channels) {
-    size_t midY = height / 2;  // ok to truncate if odd, since we don't swap a center pixel
-    for (size_t y = 0;  y < midY;  ++y) {
-      for (size_t x = 0;  x < width;  ++x) {
+    size_t midY = height / 2; // ok to truncate if odd, since we don't swap a center pixel
+    for (size_t y = 0; y < midY; ++y) {
+      for (size_t x = 0; x < width; ++x) {
         size_t orig_idx = (y * width + x) * channels;
         size_t new_idx = ((height - y - 1) * width + x) * channels;
         swapPixel(pixels, orig_idx, new_idx);
@@ -1190,8 +1189,8 @@ ImageSurface::rotatePixels(uint8_t* pixels, size_t width, size_t height, unsigne
         return CAIRO_STATUS_NO_MEMORY;
     }
     std::memcpy(unrotated, pixels, n_bytes);
-    for (size_t y = 0;  y < height;  ++y) {
-      for (size_t x = 0;  x < width ;  ++x) {
+    for (size_t y = 0; y < height; ++y) {
+      for (size_t x = 0; x < width ; ++x) {
         size_t orig_idx = (y * width + x) * channels;
         size_t new_idx = (x * height + height - 1 - y) * channels;
         std::memcpy(pixels + new_idx, unrotated + orig_idx, channels);
@@ -1208,8 +1207,8 @@ ImageSurface::rotatePixels(uint8_t* pixels, size_t width, size_t height, unsigne
         return CAIRO_STATUS_NO_MEMORY;
     }
     std::memcpy(unrotated, pixels, n_bytes);
-    for (size_t y = 0;  y < height;  ++y) {
-      for (size_t x = 0;  x < width ;  ++x) {
+    for (size_t y = 0; y < height; ++y) {
+      for (size_t x = 0; x < width ; ++x) {
         size_t orig_idx = (y * width + x) * channels;
         size_t new_idx = ((width - 1 - x) * height + y) * channels;
         std::memcpy(pixels + new_idx, unrotated + orig_idx, channels);
@@ -1231,14 +1230,14 @@ ImageSurface::rotatePixels(uint8_t* pixels, size_t width, size_t height, unsigne
       mirrorVert(pixels, width, height, channels);
       break;
     case ROTATE_90_CW:
-      return rotate90(pixels, height, width, channels);  // swap w/h because we need orig w/h
+      return rotate90(pixels, height, width, channels); // swap w/h because we need orig w/h
     case ROTATE_270_CW:
-      return rotate270(pixels, height, width, channels);  // swap w/h because we need orig w/h
+      return rotate270(pixels, height, width, channels); // swap w/h because we need orig w/h
     case MIRROR_HORIZ_AND_ROTATE_90_CW:
-      mirrorHoriz(pixels, height, width, channels);  // swap w/h because we need orig w/h
+      mirrorHoriz(pixels, height, width, channels); // swap w/h because we need orig w/h
       return rotate90(pixels, height, width, channels);
     case MIRROR_HORIZ_AND_ROTATE_270_CW:
-      mirrorHoriz(pixels, height, width, channels);  // swap w/h because we need orig w/h
+      mirrorHoriz(pixels, height, width, channels); // swap w/h because we need orig w/h
       return rotate270(pixels, height, width, channels);
     case NORMAL:
     default:
