@@ -533,10 +533,9 @@ streamPDF(void *c, const uint8_t *data, unsigned len) {
   Napi::Env env = streaminfo->fn.Env();
   Napi::HandleScope scope(env);
   Napi::AsyncContext async(env, "canvas:StreamPDF");
-  // TODO this is technically wrong, we're returning a pointer to the data in a
-  // vector in a class with automatic storage duration. If the canvas goes out
-  // of scope while we're in the handler, a use-after-free could happen.
-  Napi::Value buf = Napi::Buffer<uint8_t>::New(env, (uint8_t *)(data), len);
+  // Copy each chunk so JavaScript can retain it after the canvas closure is
+  // destroyed; the source vector does not own the returned Buffer.
+  Napi::Value buf = Napi::Buffer<uint8_t>::Copy(env, data, len);
   streaminfo->fn.MakeCallback(env.Global(), { env.Null(), buf, Napi::Number::New(env, len) }, async);
   return CAIRO_STATUS_SUCCESS;
 }
