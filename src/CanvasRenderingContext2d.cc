@@ -2429,7 +2429,7 @@ Context2d::paintText(const Napi::CallbackInfo& info, bool stroke) {
 
   if (!info[0].ToString().UnwrapTo(&strValue)) return;
 
-  napi_get_value_string_utf16(env, strValue, textBuffer, sizeof(textBuffer), &textLength);
+  napi_get_value_string_utf16(env, strValue, textBuffer, textBufferLength, &textLength);
 
   InstanceData* data = env.GetInstanceData<InstanceData>();
 
@@ -2661,7 +2661,7 @@ Context2d::MeasureText(const Napi::CallbackInfo& info) {
 
   Napi::String str;
   if (!info[0].ToString().UnwrapTo(&str)) return env.Undefined();
-  napi_get_value_string_utf16(env, str, textBuffer, sizeof(textBuffer), &textLength);
+  napi_get_value_string_utf16(env, str, textBuffer, textBufferLength, &textLength);
 
   Napi::Object obj = Napi::Object::New(env);
   InstanceData* data = env.GetInstanceData<InstanceData>();

@@ -205,7 +205,8 @@ class Context2d : public Napi::ObjectWrap<Context2d> {
     Canvas *_canvas;
     cairo_t *_context = nullptr;
     cairo_path_t *_path;
-    // 65536 is an arbitrary max fillText length. Use sizeof to get the capacity.
-    char16_t textBuffer[65536];
+    // 65536 is an arbitrary max fillText length
+    constexpr static size_t textBufferLength = 65536;
+    char16_t textBuffer[textBufferLength];
     size_t textLength;
 };
