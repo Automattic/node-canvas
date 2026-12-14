@@ -390,7 +390,7 @@ ImageSurface::loadGIFFromBuffer(uint8_t *buf, unsigned len) {
   width = naturalWidth = gif->SWidth;
   height = naturalHeight = gif->SHeight;
 
-  uint8_t *data = new (std::nothrow) uint8_t[naturalWidth * naturalHeight * 4];
+  uint8_t *data = new (std::nothrow) uint8_t[static_cast<size_t>(naturalWidth) * naturalHeight * 4];
   if (!data) {
     GIF_CLOSE_FILE(gif);
     this->errorInfo.set(NULL, "malloc", errno);
