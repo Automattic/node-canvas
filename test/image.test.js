@@ -256,6 +256,13 @@ describe('Image', function () {
     img.src = path.join(__dirname, '/fixtures/159-crash1.jpg')
   })
 
+  it('rejects a JPEG interrupted by another JPEG', async function () {
+    const jpeg = fs.readFileSync(jpgChrome)
+    const interrupted = Buffer.concat([jpeg.subarray(0, jpeg.length / 2), jpeg])
+    // libjpeg gives up after decoding the pixels; the ASan run checks that they're freed
+    await assert.rejects(loadImage(interrupted), /two SOI markers/)
+  })
+
   it('rejects JPEGs larger than Cairo supports', function () {
     const source = fs.readFileSync(jpgFace)
 
