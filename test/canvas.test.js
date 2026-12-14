@@ -6,6 +6,7 @@
  * Module dependencies.
  */
 const assert = require('assert')
+const { AsyncLocalStorage } = require('node:async_hooks')
 const os = require('os')
 const path = require('path')
 const { Readable } = require('stream')
@@ -724,6 +725,17 @@ describe('Canvas', function () {
       assert.equal(buf[1], 0xd8)
       assert.equal(buf[buf.byteLength - 2], 0xff)
       assert.equal(buf[buf.byteLength - 1], 0xd9)
+    })
+
+    it('preserves the async context of the caller', function (done) {
+      const storage = new AsyncLocalStorage()
+      storage.run('request', () => {
+        createCanvas(1, 1).toBuffer(err => {
+          assert.ifError(err)
+          assert.strictEqual(storage.getStore(), 'request')
+          done()
+        })
+      })
     })
 
     it('Canvas#toBuffer(callback)', function (done) {
