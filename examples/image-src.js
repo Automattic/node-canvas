@@ -26,7 +26,6 @@ ctx.fillRect(60, 60, 30, 30)
 const img = new Image()
 img.onerror = err => { throw err }
 img.onload = () => {
-  img.src = canvas.toBuffer()
   ctx.drawImage(img, 0, 0, 50, 50)
   ctx.drawImage(img, 50, 0, 50, 50)
   ctx.drawImage(img, 100, 0, 50, 50)
@@ -39,3 +38,4 @@ img.onload = () => {
   img2.onerror = err => { throw err }
   img2.src = path.join(__dirname, 'images', 'squid.png')
 }
+img.src = canvas.toBuffer()
