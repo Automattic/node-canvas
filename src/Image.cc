@@ -26,6 +26,10 @@ typedef struct {
 
 struct canvas_jpeg_error_mgr: jpeg_error_mgr {
     ImageSurface* surface;
+    // decodeJPEGIntoSurface's buffers, which canvas_jpeg_error_exit has to free
+    // because its longjmp skips the rest of that function.
+    uint8_t* data = nullptr;
+    uint8_t* src = nullptr;
     jmp_buf setjmp_buffer;
 };
 
@@ -626,6 +630,10 @@ ImageSurface::decodeJPEGIntoSurface(jpeg_decompress_struct *args, Orientation or
     return CAIRO_STATUS_NO_MEMORY;
   }
 
+  canvas_jpeg_error_mgr *err = static_cast<canvas_jpeg_error_mgr*>(args->err);
+  err->data = data;
+  err->src = src;
+
   // These are the three main cases to handle. libjpeg converts YCCK to CMYK
   // and YCbCr to RGB by default.
   switch (args->out_color_space) {
@@ -658,9 +666,9 @@ ImageSurface::decodeJPEGIntoSurface(jpeg_decompress_struct *args, Orientation or
       return CAIRO_STATUS_READ_ERROR;
   }
 
-  delete[] src;
   jpeg_finish_decompress(args);
   jpeg_destroy_decompress(args);
+  delete[] src;
 
   updateDimensionsForOrientation(orientation);
 
@@ -696,6 +704,8 @@ ImageSurface::decodeJPEGIntoSurface(jpeg_decompress_struct *args, Orientation or
 static void canvas_jpeg_error_exit(j_common_ptr cinfo) {
   canvas_jpeg_error_mgr *cjerr = static_cast<canvas_jpeg_error_mgr*>(cinfo->err);
   cjerr->output_message(cinfo);
+  delete[] cjerr->data;
+  delete[] cjerr->src;
   // Return control to the setjmp point
   longjmp(cjerr->setjmp_buffer, 1);
 }
