@@ -18,7 +18,7 @@ Token::getString() const {
 double
 Token::getNumber() const {
   auto* num = std::get_if<double>(&value_);
-  return num ? *num : 0.0f;
+  return num ? *num : 0.0;
 }
 
 CSSTokenizer::CSSTokenizer(std::string_view input) : input_(input) {}
