@@ -547,6 +547,9 @@ describe('Canvas', function () {
 
     ctx.font = 'Helvetica, sans' // invalid
     assert.equal(ctx.font, '15px Arial, sans-serif')
+
+    ctx.font = '.9px Arial'
+    assert.strictEqual(ctx.font, '.9px Arial')
   })
 
   it('Context2d#lineWidth=', function () {

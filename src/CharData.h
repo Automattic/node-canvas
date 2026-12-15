@@ -31,7 +31,8 @@ constexpr const uint8_t charData[256] = {
   Sign | NumStart,                                      // 43 (+)
   0,                                                    // 44
   Nmchar | Sign | NumStart,                             // 45 (-)
-  0, 0,                                                 // 46-47
+  NumStart,                                             // 46 (.)
+  0,                                                    // 47
   Nmchar | Digit | NumStart | Hex,                      // 48 (0)
   Nmchar | Digit | NumStart | Hex,                      // 49 (1)
   Nmchar | Digit | NumStart | Hex,                      // 50 (2)
