@@ -115,19 +115,6 @@ parse_css_number(const char** pStr, parsed_t *pParsed) {
    return false;
 }
 
-/*
- * Clip value to the range [minValue, maxValue]
- */
-
-template <typename T>
-static T
-clip(T value, T minValue, T maxValue) {
-  if (value > maxValue)
-      value = maxValue;
-  if (value < minValue)
-      value = minValue;
-  return value;
-}
 
 /*
  * Wrap value to the range [0, limit]
@@ -167,7 +154,7 @@ parse_clipped_percentage(const char** pStr, float *pFraction) {
   if (result) {
     if (*str == '%') {
       ++str;
-      *pFraction = clip(percentage, 0.0f, 100.0f) / 100.0f;
+      *pFraction = std::clamp(percentage, 0.0f, 100.0f) / 100.0f;
       return result;
     }
   }
@@ -188,7 +175,7 @@ parse_rgb_channel(const char** pStr, uint8_t *pChannel) {
     return true;
   } else if (parse_css_number(pStr, &f_channel)) {
     int channel = (int) ceil(f_channel);
-    *pChannel = clip(channel, 0, 255);
+    *pChannel = std::clamp(channel, 0, 255);
     return true;
   }
   return false;
