@@ -174,8 +174,7 @@ parse_rgb_channel(const char** pStr, uint8_t *pChannel) {
     *pChannel = channel;
     return true;
   } else if (parse_css_number(pStr, &f_channel)) {
-    int channel = (int) ceil(f_channel);
-    *pChannel = std::clamp(channel, 0, 255);
+    *pChannel = static_cast<uint8_t>(std::clamp(ceil(f_channel), 0., 255.));
     return true;
   }
   return false;
