@@ -260,6 +260,51 @@ Context2d::restore() {
 }
 
 /*
+ * Get the canvas transform, which cairo does not hold when it is not
+ * invertible.
+ */
+
+void
+Context2d::getTransformMatrix(cairo_matrix_t *matrix) {
+  if (state->transformInvertible) {
+    cairo_get_matrix(_context, matrix);
+  } else {
+    *matrix = state->nonInvertibleTransform;
+  }
+}
+
+/*
+ * Replace the canvas transform. cairo rejects non-invertible matrices by
+ * putting the context into an error state that no later call recovers from,
+ * so those are kept in the canvas state instead. While the transform is not
+ * invertible, path and drawing methods do nothing, like in browsers.
+ */
+
+void
+Context2d::setTransformMatrix(const cairo_matrix_t *matrix) {
+  cairo_matrix_t inverse = *matrix;
+  if (cairo_matrix_invert(&inverse) == CAIRO_STATUS_SUCCESS) {
+    cairo_set_matrix(_context, matrix);
+    state->transformInvertible = true;
+  } else {
+    state->nonInvertibleTransform = *matrix;
+    state->transformInvertible = false;
+  }
+}
+
+/*
+ * Multiply the canvas transform by the given matrix (applied first).
+ */
+
+void
+Context2d::applyTransform(const cairo_matrix_t *matrix) {
+  cairo_matrix_t current, result;
+  getTransformMatrix(&current);
+  cairo_matrix_multiply(&result, matrix, &current);
+  setTransformMatrix(&result);
+}
+
+/*
  * Save flat path.
  */
 
@@ -1282,6 +1327,8 @@ Context2d::DrawImage(const Napi::CallbackInfo& info) {
     return;
   }
 
+  if (!hasInvertibleTransform()) return;
+
   cairo_t *ctx = context();
 
   // Arguments
@@ -1778,7 +1825,7 @@ Context2d::get_current_transform() {
   Napi::Float64Array arr = Napi::Float64Array::New(env, 6);
   double *dest = arr.Data();
   cairo_matrix_t matrix;
-  cairo_get_matrix(context(), &matrix);
+  getTransformMatrix(&matrix);
   dest[0] = matrix.xx;
   dest[1] = matrix.yx;
   dest[2] = matrix.xy;
@@ -1834,7 +1881,7 @@ Context2d::SetCurrentTransform(const Napi::CallbackInfo& info, const Napi::Value
     cairo_matrix_t matrix;
     parse_matrix_from_object(matrix, mat);
 
-    cairo_transform(context(), &matrix);
+    setTransformMatrix(&matrix);
   }
 }
 
@@ -2036,6 +2083,7 @@ Context2d::SetLineCap(const Napi::CallbackInfo& info, const Napi::Value& value) 
 
 Napi::Value
 Context2d::IsPointInPath(const Napi::CallbackInfo& info) {
+  if (!hasInvertibleTransform()) return Napi::Boolean::New(env, false);
   if (info[0].IsNumber() && info[1].IsNumber()) {
     cairo_t *ctx = context();
     double x = info[0].As<Napi::Number>(), y = info[1].As<Napi::Number>();
@@ -2160,6 +2208,7 @@ Context2d::BezierCurveTo(const Napi::CallbackInfo& info) {
   double args[6];
   if(!checkArgs(info, args, 6))
     return;
+  if (!hasInvertibleTransform()) return;
 
   cairo_curve_to(context()
     , args[0]
@@ -2179,6 +2228,7 @@ Context2d::QuadraticCurveTo(const Napi::CallbackInfo& info) {
   double args[4];
   if(!checkArgs(info, args, 4))
     return;
+  if (!hasInvertibleTransform()) return;
 
   cairo_t *ctx = context();
 
@@ -2248,7 +2298,9 @@ Context2d::Rotate(const Napi::CallbackInfo& info) {
   if(!checkArgs(info, args, 1))
     return;
 
-  cairo_rotate(context(), args[0]);
+  cairo_matrix_t matrix;
+  cairo_matrix_init_rotate(&matrix, args[0]);
+  applyTransform(&matrix);
 }
 
 /*
@@ -2270,7 +2322,7 @@ Context2d::Transform(const Napi::CallbackInfo& info) {
     , args[4]
     , args[5]);
 
-  cairo_transform(context(), &matrix);
+  applyTransform(&matrix);
 }
 
 /*
@@ -2289,6 +2341,7 @@ Context2d::GetTransform(const Napi::CallbackInfo& info) {
 void
 Context2d::ResetTransform(const Napi::CallbackInfo& info) {
   cairo_identity_matrix(context());
+  state->transformInvertible = true;
 }
 
 /*
@@ -2310,10 +2363,15 @@ Context2d::SetTransform(const Napi::CallbackInfo& info) {
     cairo_matrix_t matrix;
     parse_matrix_from_object(matrix, mat);
 
-    cairo_set_matrix(context(), &matrix);
+    setTransformMatrix(&matrix);
   } else {
-    cairo_identity_matrix(context());
-    Context2d::Transform(info);
+    double args[6];
+    if(!checkArgs(info, args, 6))
+      return;
+
+    cairo_matrix_t matrix;
+    cairo_matrix_init(&matrix, args[0], args[1], args[2], args[3], args[4], args[5]);
+    setTransformMatrix(&matrix);
   }
 }
 
@@ -2327,7 +2385,9 @@ Context2d::Translate(const Napi::CallbackInfo& info) {
   if(!checkArgs(info, args, 2))
     return;
 
-  cairo_translate(context(), args[0], args[1]);
+  cairo_matrix_t matrix;
+  cairo_matrix_init_translate(&matrix, args[0], args[1]);
+  applyTransform(&matrix);
 }
 
 /*
@@ -2340,7 +2400,9 @@ Context2d::Scale(const Napi::CallbackInfo& info) {
   if(!checkArgs(info, args, 2))
     return;
 
-  cairo_scale(context(), args[0], args[1]);
+  cairo_matrix_t matrix;
+  cairo_matrix_init_scale(&matrix, args[0], args[1]);
+  applyTransform(&matrix);
 }
 
 /*
@@ -2349,6 +2411,7 @@ Context2d::Scale(const Napi::CallbackInfo& info) {
 
 void
 Context2d::Clip(const Napi::CallbackInfo& info) {
+  if (!hasInvertibleTransform()) return;
   setFillRule(info[0]);
   cairo_t *ctx = context();
   cairo_clip_preserve(ctx);
@@ -2360,6 +2423,7 @@ Context2d::Clip(const Napi::CallbackInfo& info) {
 
 void
 Context2d::Fill(const Napi::CallbackInfo& info) {
+  if (!hasInvertibleTransform()) return;
   setFillRule(info[0]);
   fill(true);
 }
@@ -2370,6 +2434,7 @@ Context2d::Fill(const Napi::CallbackInfo& info) {
 
 void
 Context2d::Stroke(const Napi::CallbackInfo& info) {
+  if (!hasInvertibleTransform()) return;
   stroke(true);
 }
 
@@ -2495,6 +2560,7 @@ Context2d::paintText(const Napi::CallbackInfo& info, bool stroke) {
 
 void
 Context2d::FillText(const Napi::CallbackInfo& info) {
+  if (!hasInvertibleTransform()) return;
   paintText(info, false);
 }
 
@@ -2504,6 +2570,7 @@ Context2d::FillText(const Napi::CallbackInfo& info) {
 
 void
 Context2d::StrokeText(const Napi::CallbackInfo& info) {
+  if (!hasInvertibleTransform()) return;
   paintText(info, true);
 }
 
@@ -2516,6 +2583,7 @@ Context2d::LineTo(const Napi::CallbackInfo& info) {
   double args[2];
   if(!checkArgs(info, args, 2))
     return;
+  if (!hasInvertibleTransform()) return;
 
   cairo_line_to(context(), args[0], args[1]);
 }
@@ -2529,6 +2597,7 @@ Context2d::MoveTo(const Napi::CallbackInfo& info) {
   double args[2];
   if(!checkArgs(info, args, 2))
     return;
+  if (!hasInvertibleTransform()) return;
 
   cairo_move_to(context(), args[0], args[1]);
 }
@@ -2817,6 +2886,7 @@ void
 Context2d::FillRect(const Napi::CallbackInfo& info) {
   RECT_ARGS;
   if (0 == width || 0 == height) return;
+  if (!hasInvertibleTransform()) return;
   cairo_t *ctx = context();
   savePath();
   cairo_rectangle(ctx, x, y, width, height);
@@ -2832,6 +2902,7 @@ void
 Context2d::StrokeRect(const Napi::CallbackInfo& info) {
   RECT_ARGS;
   if (0 == width && 0 == height) return;
+  if (!hasInvertibleTransform()) return;
   cairo_t *ctx = context();
   savePath();
   cairo_rectangle(ctx, x, y, width, height);
@@ -2847,6 +2918,7 @@ void
 Context2d::ClearRect(const Napi::CallbackInfo& info) {
   RECT_ARGS;
   if (0 == width || 0 == height) return;
+  if (!hasInvertibleTransform()) return;
   cairo_t *ctx = context();
   cairo_save(ctx);
   savePath();
@@ -2864,6 +2936,7 @@ Context2d::ClearRect(const Napi::CallbackInfo& info) {
 void
 Context2d::Rect(const Napi::CallbackInfo& info) {
   RECT_ARGS;
+  if (!hasInvertibleTransform()) return;
   cairo_t *ctx = context();
   if (width == 0) {
     cairo_move_to(ctx, x, y);
@@ -2970,6 +3043,8 @@ Context2d::RoundRect(const Napi::CallbackInfo& info) {
       normalizedRadii[i].y = normalizedRadii[0].y;
     }
   }
+
+  if (!hasInvertibleTransform()) return;
 
   Point<double> upperLeft, upperRight, lowerRight, lowerLeft;
   if (nRadii == 4) {
@@ -3125,6 +3200,8 @@ Context2d::Arc(const Napi::CallbackInfo& info) {
   if (!info[5].ToBoolean().UnwrapTo(&counterclockwiseValue)) return;
   bool counterclockwise = counterclockwiseValue.Value();
 
+  if (!hasInvertibleTransform()) return;
+
   cairo_t *ctx = context();
 
   canonicalizeAngle(startAngle, endAngle);
@@ -3148,6 +3225,7 @@ Context2d::ArcTo(const Napi::CallbackInfo& info) {
   double args[5];
   if(!checkArgs(info, args, 5))
     return;
+  if (!hasInvertibleTransform()) return;
 
   cairo_t *ctx = context();
 
@@ -3268,6 +3346,8 @@ Context2d::Ellipse(const Napi::CallbackInfo& info) {
 
   if (!info[7].ToBoolean().UnwrapTo(&anticlockwiseValue)) return;
   bool anticlockwise = anticlockwiseValue.Value();
+
+  if (!hasInvertibleTransform()) return;
 
   cairo_t *ctx = context();
 
