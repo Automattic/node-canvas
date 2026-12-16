@@ -137,6 +137,7 @@ pub fn build(b: *std.Build) void {
             "src/CanvasRenderingContext2d.cc",
             "src/closure.cc",
             "src/color.cc",
+            "src/CSSTokenizer.cc",
             "src/Image.cc",
             "src/ImageData.cc",
             "src/init.cc",

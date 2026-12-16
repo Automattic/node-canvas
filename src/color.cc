@@ -115,19 +115,6 @@ parse_css_number(const char** pStr, parsed_t *pParsed) {
    return false;
 }
 
-/*
- * Clip value to the range [minValue, maxValue]
- */
-
-template <typename T>
-static T
-clip(T value, T minValue, T maxValue) {
-  if (value > maxValue)
-      value = maxValue;
-  if (value < minValue)
-      value = minValue;
-  return value;
-}
 
 /*
  * Wrap value to the range [0, limit]
@@ -149,7 +136,7 @@ wrap_float(T value, T limit) {
 // }
 
 /*
- * Parse and clip a percentage value. Returns a float in the range [0, 1].
+ * Parse and clip a percentage value. Returns a double in the range [0, 1].
  */
 
 
@@ -160,14 +147,14 @@ check_percentage(const char* str) {
 }
 
 static bool
-parse_clipped_percentage(const char** pStr, float *pFraction) {
-  float percentage;
+parse_clipped_percentage(const char** pStr, double *pFraction) {
+  double percentage;
   bool result = parse_css_number(pStr,&percentage);
   const char*& str = *pStr;
   if (result) {
     if (*str == '%') {
       ++str;
-      *pFraction = clip(percentage, 0.0f, 100.0f) / 100.0f;
+      *pFraction = std::clamp(percentage, 0.0, 100.0) / 100.0;
       return result;
     }
   }
@@ -180,15 +167,14 @@ parse_clipped_percentage(const char** pStr, float *pFraction) {
 
 static bool
 parse_rgb_channel(const char** pStr, uint8_t *pChannel) {
-  float f_channel;
+  double f_channel;
   bool percentage = check_percentage(*pStr);
   if(percentage && parse_clipped_percentage(pStr, &f_channel)) {
     int channel = (int) ceil(255 * f_channel);
     *pChannel = channel;
     return true;
   } else if (parse_css_number(pStr, &f_channel)) {
-    int channel = (int) ceil(f_channel);
-    *pChannel = clip(channel, 0, 255);
+    *pChannel = static_cast<uint8_t>(std::clamp(ceil(f_channel), 0., 255.));
     return true;
   }
   return false;
@@ -199,10 +185,10 @@ parse_rgb_channel(const char** pStr, uint8_t *pChannel) {
  */
 
 static bool
-parse_degrees(const char** pStr, float *pDegrees) {
-  float degrees;
+parse_degrees(const char** pStr, double *pDegrees) {
+  double degrees;
   if (parse_css_number(pStr, &degrees)) {
-    *pDegrees = wrap_float(degrees, 360.0f);
+    *pDegrees = wrap_float(degrees, 360.0);
     return true;
   }
   return false;
@@ -245,7 +231,7 @@ parse_degrees(const char** pStr, float *pDegrees) {
       } \
       while(*str == ' ')str++; \
       if(*str == '%') { \
-        NAME *= 0.01f; \
+        NAME *= 0.01; \
         ++str; \
       } else { \
         NAME = 1; \
@@ -258,14 +244,14 @@ parse_degrees(const char** pStr, float *pDegrees) {
       if ('.' == *str) { \
         ++str; \
         NAME = 0; \
-        float n = .1f; \
+        double n = 0.1; \
         while (*str >= '0' && *str <= '9') { \
           NAME += (*str++ - '0') * n; \
-          n *= .1f; \
+          n *= 0.1; \
         } \
         while(*str == ' ')str++; \
         if(*str == '%') { \
-          NAME *= 0.01f; \
+          NAME *= 0.01; \
           ++str; \
         } \
       } \
@@ -515,8 +501,8 @@ rgba_from_rgba(uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
  * Based on http://dev.w3.org/csswg/css-color-4/#hsl-to-rgb
  */
 
-static float
-hue_to_rgb(float t1, float t2, float hue) {
+static double
+hue_to_rgb(double t1, double t2, double hue) {
   if (hue < 0)
     hue += 6;
   if (hue >= 6)
@@ -539,9 +525,9 @@ hue_to_rgb(float t1, float t2, float hue) {
  */
 
 static inline int32_t
-rgba_from_hsla(float h_deg, float s, float l, float a) {
+rgba_from_hsla(double h_deg, double s, double l, double a) {
   uint8_t r, g, b;
-  float h = (6 * h_deg) / 360.0f, m1, m2;
+  double h = (6 * h_deg) / 360.0, m1, m2;
 
   if (l<=0.5)
     m2=l*(s+1);
@@ -563,7 +549,7 @@ rgba_from_hsla(float h_deg, float s, float l, float a) {
  */
 
 static inline int32_t
-rgba_from_hsl(float h_deg, float s, float l) {
+rgba_from_hsl(double h_deg, double s, double l) {
   return rgba_from_hsla(h_deg, s, l, 1.0);
 }
 
@@ -641,7 +627,7 @@ rgba_from_rgb_string(const char *str, short *ok) {
     str += 4;
     WHITESPACE;
     uint8_t r = 0, g = 0, b = 0;
-    float a=1.f;
+    double a = 1;
     CHANNEL(r);
     WHITESPACE_OR_COMMA;
     CHANNEL(g);
@@ -664,7 +650,7 @@ rgba_from_rgba_string(const char *str, short *ok) {
     str += 5;
     WHITESPACE;
     uint8_t r = 0, g = 0, b = 0;
-    float a = 1.f;
+    double a = 1;
     CHANNEL(r);
     WHITESPACE_OR_COMMA;
     CHANNEL(g);
@@ -687,9 +673,9 @@ rgba_from_hsla_string(const char *str, short *ok) {
   if (str == strstr(str, "hsla(")) {
     str += 5;
     WHITESPACE;
-    float h_deg = 0;
-    float s = 0, l = 0;
-    float a = 0;
+    double h_deg = 0;
+    double s = 0, l = 0;
+    double a = 0;
     HUE(h_deg);
     WHITESPACE_OR_COMMA;
     SATURATION(s);
@@ -712,8 +698,8 @@ rgba_from_hsl_string(const char *str, short *ok) {
   if (str == strstr(str, "hsl(")) {
     str += 4;
     WHITESPACE;
-    float h_deg = 0;
-    float s = 0, l = 0;
+    double h_deg = 0;
+    double s = 0, l = 0;
     HUE(h_deg);
     WHITESPACE_OR_COMMA;
     SATURATION(s);
