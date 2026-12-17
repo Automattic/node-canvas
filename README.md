@@ -360,6 +360,8 @@ myCanvas.toBuffer('application/pdf', {
 
 Creates a Node.js [`Readable`](https://nodejs.org/api/stream.html#stream_class_stream_readable) that emits PNG-encoded data.
 
+*Note: At the moment, `createPNGStream()` is synchronous under the hood. That is, it runs in the main thread, not in the libuv threadpool. Use `canvas.toBuffer()` with a callback to encode in the threadpool.*
+
 * `config` An object specifying the ZLIB compression level (between 0 and 9), the compression filter(s), the palette (indexed PNGs only) and/or the background palette index (indexed PNGs only): `{compressionLevel: 6, filters: canvas.PNG_ALL_FILTERS, palette: undefined, backgroundIndex: 0, resolution: undefined}`. All properties are optional.
 
 #### Examples
@@ -425,6 +427,8 @@ const stream = canvas.createJPEGStream({
 * `config` an object specifying optional document metadata: `{title: string, author: string, subject: string, keywords: string, creator: string, creationDate: Date, modDate: Date}`. See `toBuffer()` for more information.
 
 Applies to PDF canvases only. Creates a Node.js [`Readable`](https://nodejs.org/api/stream.html#stream_class_stream_readable) that emits the encoded PDF. `canvas.toBuffer()` also produces an encoded PDF, but `createPDFStream()` can be used to reduce memory usage.
+
+*Note: At the moment, `createPDFStream()` is synchronous under the hood. That is, it runs in the main thread, not in the libuv threadpool.*
 
 ### Canvas#toDataURL()
 
