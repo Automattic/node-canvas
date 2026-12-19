@@ -11,6 +11,10 @@
 #include <sys/stat.h>
 #include <new>
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 /* Cairo limit:
   * https://lists.cairographics.org/archives/cairo/2010-December/021422.html
   */
@@ -233,7 +237,22 @@ cairo_surface_t *ImageSurface::surface() {
 
 cairo_status_t
 ImageSurface::loadSurface() {
+#ifdef _WIN32
+  // N-API supplies UTF-8, but fopen uses the active Windows code page.
+  const int length = MultiByteToWideChar(
+    CP_UTF8, MB_ERR_INVALID_CHARS, filename, -1, nullptr, 0
+  );
+  std::wstring path(length, L'\0');
+  if (!length || !MultiByteToWideChar(
+    CP_UTF8, MB_ERR_INVALID_CHARS, filename, -1, path.data(), length
+  )) {
+    this->errorInfo.set(NULL, "fopen", EINVAL, filename);
+    return CAIRO_STATUS_READ_ERROR;
+  }
+  FILE *stream = _wfopen(path.c_str(), L"rb");
+#else
   FILE *stream = fopen(filename, "rb");
+#endif
   if (!stream) {
     this->errorInfo.set(NULL, "fopen", errno, filename);
     return CAIRO_STATUS_READ_ERROR;
