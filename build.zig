@@ -213,6 +213,12 @@ pub fn build(b: *std.Build) void {
         canvas.root_module.addLibraryPath(.{
             .cwd_relative = b.pathJoin(&.{ sdk_path, "usr/lib" }),
         });
+
+        // FontManagerMacos.cc uses these. linker_allow_shlib_undefined would
+        // otherwise leave them to whatever the host process happens to have
+        // loaded: Node.js has them, Bun does not.
+        canvas.root_module.linkFramework("CoreText", .{});
+        canvas.root_module.linkFramework("CoreFoundation", .{});
     }
 
     const move = b.addInstallFile(canvas.getEmittedBin(), outputPath(target));
