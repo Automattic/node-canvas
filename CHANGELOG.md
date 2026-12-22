@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/) and this
 project adheres to [Semantic Versioning](http://semver.org/).
 
+(Unreleased)
+==================
+### Fixed
+* `putImageData()` throws an `InvalidStateError` if the buffer of the `ImageData` is detached (#2671)
+
 4.0.0-rc5
 ==================
 ### Fixed

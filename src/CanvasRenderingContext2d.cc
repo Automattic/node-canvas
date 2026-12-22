@@ -765,6 +765,13 @@ Context2d::PutImageData(const Napi::CallbackInfo& info) {
     return;
   }
 
+  Napi::Value pixels;
+  if (!obj.Get("data").UnwrapTo(&pixels)) return;
+  if (pixels.IsTypedArray() && pixels.As<Napi::TypedArray>().ArrayBuffer().IsDetached()) {
+    Napi::Error::New(env, "InvalidStateError: The buffer of the ImageData is detached.").ThrowAsJavaScriptException();
+    return;
+  }
+
   ImageData *imageData = ImageData::Unwrap(obj);
   Napi::Number zero = Napi::Number::New(env, 0);
 
