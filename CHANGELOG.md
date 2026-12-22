@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/) and this
 project adheres to [Semantic Versioning](http://semver.org/).
 
+(Unreleased)
+==================
+### Fixed
+* PNG export of `RGB30` canvases now writes a valid 16-bit RGB image instead of an empty file (#2625)
+
 4.0.0-rc5
 ==================
 ### Fixed
