@@ -57,24 +57,6 @@ struct FontMetrics {
   double hanging;
 };
 
-bool
-compareGlyphRunTextPosition(const GlyphRun& a, const GlyphRun& b);
-
-text_align_t
-resolveTextAlignment(canvas_state_t* state);
-
-void
-flushSegment(
-  Segment& segment,
-  std::vector<ShapeWork>& shapingWorkList,
-  std::vector<GlyphRun>& line,
-  uint8_t level,
-  const FontDescriptor* face,
-  hb_font_t* hbfont,
-  hb_buffer_t* buffer,
-  bool isLastMatch
-);
-
 struct TextLayout {
   std::vector<GlyphRun> runs;
   // Increasing values move from the first glyph to the right (always positive)

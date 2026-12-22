@@ -26,7 +26,7 @@ codePointAt(char16_t* str, size_t len, size_t* idx) {
   return code;
 }
 
-bool
+static bool
 compareGlyphRunTextPosition(const GlyphRun& a, const GlyphRun& b) {
   return a.start < b.start;
 }
@@ -51,7 +51,7 @@ double getBaselineAdjustment(text_baseline_t baseline, FontMetrics metrics, doub
   }
 }
 
-text_align_t
+static text_align_t
 resolveTextAlignment(canvas_state_t* state) {
   text_align_t alignment = state->textAlignment;
 
@@ -65,7 +65,7 @@ resolveTextAlignment(canvas_state_t* state) {
   return alignment;
 }
 
-void
+static void
 flushSegment(
   Segment& segment,
   std::vector<ShapeWork>& shapingWorkList,
