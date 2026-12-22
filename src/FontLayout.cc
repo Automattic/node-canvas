@@ -4,28 +4,6 @@
 #include <algorithm>
 #include "Util.h"
 
-// Gets a code point from a UTF-16 string
-// handling surrogate pairs appropriately
-uint32_t
-codePointAt(char16_t* str, size_t len, size_t* idx) {
-  uint16_t hi, low;
-  uint16_t code = str[(*idx)++];
-
-  // High surrogate
-  if (0xd800 <= code && code <= 0xdbff) {
-    hi = code;
-    if (*idx < len) {
-      low = str[(*idx)++];
-      if (0xdc00 <= low && low <= 0xdfff) {
-        return ((hi - 0xd800) * 0x400) + (low - 0xdc00) + 0x10000;
-      }
-    }
-    return hi;
-  }
-
-  return code;
-}
-
 static bool
 compareGlyphRunTextPosition(const GlyphRun& a, const GlyphRun& b) {
   return a.start < b.start;
