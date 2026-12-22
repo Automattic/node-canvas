@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/) and this
 project adheres to [Semantic Versioning](http://semver.org/).
 
+(Unreleased)
+==================
+### Fixed
+* `createImageData()`, `getImageData()` and `putImageData()` no longer count Cairo's row padding as pixel size, which gave wrong lengths and row offsets for narrow A8, A1 and RGB16_565 canvases (#2623)
+
 4.0.0-rc5
 ==================
 ### Fixed
