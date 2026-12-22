@@ -1,4 +1,5 @@
 #include "itemize.h"
+#include "Util.h"
 #include <vector>
 #include <cstdint>
 #include <algorithm>
@@ -122,17 +123,8 @@ script_iterator_next(
   state.script = SCRIPT_COMMON;
 
   while (state.offset < textLength) {
-    uint32_t code = textBuffer[state.offset];
-    int jump = 1;
-
-    // Handle surrogate pairs
-    if (state.offset + 1 < textLength) {
-      uint32_t next = textBuffer[state.offset + 1];
-      if ((0xd800 <= code && code <= 0xdbff) && (0xdc00 <= next && next <= 0xdfff)) {
-        jump = 2;
-        code = ((code - 0xd800) * 0x400) + (next - 0xdc00) + 0x10000;
-      }
-    }
+    size_t original_offset = state.offset;
+    uint32_t code = codePointAt(textBuffer, textLength, &state.offset);
 
     script_t script = get_script(code);
     int pair_index = script != SCRIPT_COMMON ? -1 : get_pair_index(code);
@@ -186,9 +178,8 @@ script_iterator_next(
           }
         }
       }
-
-      state.offset += jump;
     } else {
+      state.offset = original_offset;
       state.start_paren = static_cast<int>(state.parens.size()) - 1;
       break;
     }
