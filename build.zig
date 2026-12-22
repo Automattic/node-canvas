@@ -213,6 +213,9 @@ pub fn build(b: *std.Build) void {
         canvas.root_module.addLibraryPath(.{
             .cwd_relative = b.pathJoin(&.{ sdk_path, "usr/lib" }),
         });
+
+        canvas.root_module.linkFramework("CoreText", .{});
+        canvas.root_module.linkFramework("CoreFoundation", .{});
     }
 
     const move = b.addInstallFile(canvas.getEmittedBin(), outputPath(target));
