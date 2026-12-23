@@ -8,7 +8,7 @@ project adheres to [Semantic Versioning](http://semver.org/).
 (Unreleased)
 ==================
 ### Fixed
-* `putImageData()` throws an `InvalidStateError` if the buffer of the `ImageData` is detached (#2671)
+* `DOMMatrix.toJSON()` and `util.inspect` output were missing `m24`.
 
 4.0.0-rc5
 ==================

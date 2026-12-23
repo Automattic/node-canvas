@@ -1,12 +1,14 @@
 #include "itemize.h"
+#include "Util.h"
 #include <vector>
 #include <cstdint>
 #include <algorithm>
 
+template <typename CharT>
 void
 bidi_iterator_next(
-  BidiIteratorState& state,
-  char16_t* textBuffer,
+  BidiIteratorState<CharT>& state,
+  CharT* textBuffer,
   size_t textLength
 ) {
   if (state.done) return;
@@ -111,10 +113,11 @@ get_pair_index(uint32_t ch) {
   return -1;
 }
 
+template <typename CharT>
 void
 script_iterator_next(
-  ScriptIteratorState& state,
-  char16_t* textBuffer,
+  ScriptIteratorState<CharT>& state,
+  CharT* textBuffer,
   size_t textLength
 ) {
   if (state.done) return;
@@ -122,16 +125,15 @@ script_iterator_next(
   state.script = SCRIPT_COMMON;
 
   while (state.offset < textLength) {
-    uint32_t code = textBuffer[state.offset];
-    int jump = 1;
+    size_t original_offset = state.offset;
+    uint32_t code;
 
-    // Handle surrogate pairs
-    if (state.offset + 1 < textLength) {
-      uint32_t next = textBuffer[state.offset + 1];
-      if ((0xd800 <= code && code <= 0xdbff) && (0xdc00 <= next && next <= 0xdfff)) {
-        jump = 2;
-        code = ((code - 0xd800) * 0x400) + (next - 0xdc00) + 0x10000;
-      }
+    if constexpr (std::is_same_v<CharT, char32_t>) {
+      code = textBuffer[state.offset++];
+    } else if constexpr (std::is_same_v<CharT, char16_t>) {
+      code = codePointAtUtf16(textBuffer, textLength, &state.offset);
+    } else {
+      code = codePointAtUtf8(textBuffer, textLength, &state.offset);
     }
 
     script_t script = get_script(code);
@@ -186,9 +188,8 @@ script_iterator_next(
           }
         }
       }
-
-      state.offset += jump;
     } else {
+      state.offset = original_offset;
       state.start_paren = static_cast<int>(state.parens.size()) - 1;
       break;
     }
@@ -199,8 +200,9 @@ script_iterator_next(
   }
 }
 
+template <typename CharT>
 void
-itemizeNext(ItemizeState& state) {
+itemizeNext(ItemizeState<CharT>& state) {
   if (state.done) return;
 
   if (state.bidi_state.offset == state.offset) {
@@ -223,3 +225,7 @@ itemizeNext(ItemizeState& state) {
     state.done = true;
   }
 }
+
+template void itemizeNext<char32_t>(ItemizeState<char32_t>& state);
+template void itemizeNext<char16_t>(ItemizeState<char16_t>& state);
+template void itemizeNext<char8_t>(ItemizeState<char8_t>& state);

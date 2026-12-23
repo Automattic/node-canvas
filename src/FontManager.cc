@@ -7,7 +7,7 @@
 void
 FontManager::narrowByStretch(
   std::vector<FontDescriptor*>& fonts,
-  FontProperties& properties
+  const FontProperties& properties
 ) {
   size_t matchBegin = 0;
   size_t matchEnd = 0;
@@ -72,7 +72,7 @@ FontManager::narrowByStretch(
 void
 FontManager::narrowByStyle(
   std::vector<FontDescriptor*>& fonts,
-  FontProperties& properties
+  const FontProperties& properties
 ) {
   size_t nNormal = 0;
   size_t nItalic = 0;
@@ -112,7 +112,7 @@ FontManager::narrowByStyle(
 FontDescriptor*
 FontManager::narrowByWeight(
   std::vector<FontDescriptor*> fonts,
-  FontProperties& properties
+  const FontProperties& properties
 ) {
   std::sort(
     fonts.begin(),
@@ -174,9 +174,9 @@ FontManager::narrowByWeight(
  */
 std::vector<FontDescriptor*>
 FontManager::query(
-  FontProperties& properties,
+  const FontProperties& properties,
   FontFaceSet* registered,
-  std::vector<std::string>& fallbacks
+  const std::vector<std::string>& fallbacks
 ) {
   std::vector<FontDescriptor*> allFamilyResults;
   std::vector<FontDescriptor*> familyResults;

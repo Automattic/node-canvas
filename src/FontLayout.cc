@@ -3,30 +3,9 @@
 #include "FontLayout.h"
 #include <algorithm>
 #include "Util.h"
+#include <type_traits>
 
-// Gets a code point from a UTF-16 string
-// handling surrogate pairs appropriately
-uint32_t
-codePointAt(char16_t* str, size_t len, size_t* idx) {
-  uint16_t hi, low;
-  uint16_t code = str[(*idx)++];
-
-  // High surrogate
-  if (0xd800 <= code && code <= 0xdbff) {
-    hi = code;
-    if (*idx < len) {
-      low = str[(*idx)++];
-      if (0xdc00 <= low && low <= 0xdfff) {
-        return ((hi - 0xd800) * 0x400) + (low - 0xdc00) + 0x10000;
-      }
-    }
-    return hi;
-  }
-
-  return code;
-}
-
-bool
+static bool
 compareGlyphRunTextPosition(const GlyphRun& a, const GlyphRun& b) {
   return a.start < b.start;
 }
@@ -51,21 +30,19 @@ double getBaselineAdjustment(text_baseline_t baseline, FontMetrics metrics, doub
   }
 }
 
-text_align_t
-resolveTextAlignment(canvas_state_t* state) {
-  text_align_t alignment = state->textAlignment;
-
+static text_align_t
+resolveTextAlignment(std::string direction, text_align_t alignment) {
   // Convert start/end to left/right based on direction
   if (alignment == TEXT_ALIGNMENT_START) {
-    return (state->direction == "rtl") ? TEXT_ALIGNMENT_RIGHT : TEXT_ALIGNMENT_LEFT;
+    return (direction == "rtl") ? TEXT_ALIGNMENT_RIGHT : TEXT_ALIGNMENT_LEFT;
   } else if (alignment == TEXT_ALIGNMENT_END) {
-    return (state->direction == "rtl") ? TEXT_ALIGNMENT_LEFT : TEXT_ALIGNMENT_RIGHT;
+    return (direction == "rtl") ? TEXT_ALIGNMENT_LEFT : TEXT_ALIGNMENT_RIGHT;
   }
 
   return alignment;
 }
 
-void
+static void
 flushSegment(
   Segment& segment,
   std::vector<ShapeWork>& shapingWorkList,
@@ -286,10 +263,7 @@ orderRange(
 }
 
 static void
-orderRunsPhysically(
-  std::vector<GlyphRun>& line,
-  canvas_state_t* state
-) {
+orderRunsPhysically(std::vector<GlyphRun>& line) {
   uint8_t levelOr = 0;
   uint8_t levelAnd = 1;
 
@@ -310,24 +284,64 @@ orderRunsPhysically(
   }
 }
 
+template<typename CharT>
 TextLayout
 layoutText(
-  char16_t* textBuffer,
-  size_t textLength,
-  canvas_state_t* state,
-  InstanceData* data
+  InstanceData* data,
+  const std::string& lang,
+  const std::string& direction,
+  const FontProperties& properties,
+  text_baseline_t baseline,
+  text_align_t alignment,
+  CharT* textBuffer,
+  size_t textLength
 ) {
   // All whitespace characters become spaces. Ported from Firefox. Removing
   // paragraphs makes segmenting easier, and there's no concept of paragraphs in
   // canvas.
-  for (size_t i = 0; i < textLength; ++i) {
-    char16_t ch = textBuffer[i];
+  size_t d = 0;
+  for (size_t s = 0; s < textLength; s++) {
+    CharT ch = textBuffer[s];
+
     if (ch == u'\x09' || ch == u'\x0A' || ch == u'\x0B' || ch == u'\x0C' ||
         ch == u'\x0D' || ch == u'\x1C' || ch == u'\x1D' || ch == u'\x1E' ||
-        ch == u'\x1F' || ch == u'\x85' || ch == u'\x2029') {
-      textBuffer[i] = u' ';
+        ch == u'\x1F') {
+      textBuffer[d++] = u' ';
+      continue;
     }
+
+    if constexpr (std::is_same_v<CharT, char8_t>) {
+      // 0x85
+      if (
+        ch == (char8_t)0xc2 &&
+        s + 1 < textLength && textBuffer[s + 1] == (char8_t)0x85
+      ) {
+        textBuffer[d++] = u' ';
+        s += 1;
+        continue;
+      }
+
+      // 0x2029
+      if (
+        ch == (char8_t)0xe2 &&
+        s + 1 < textLength && textBuffer[s + 1] == (char8_t)0x80 &&
+        s + 2 < textLength && textBuffer[s + 2] == (char8_t)0xa9
+      ) {
+        textBuffer[d++] = u' ';
+        s += 2;
+        continue;
+      }
+    } else {
+      if (ch == u'\x85' || ch == u'\x2029') {
+        textBuffer[d++] = u' ';
+        continue;
+      }
+    }
+
+    textBuffer[d++] = ch;
   }
+
+  textLength = d;
 
 #if LOG_LEVEL > 0
   auto script_to_string = [](script_t script) -> const char* {
@@ -353,10 +367,10 @@ layoutText(
   LOG("Processing text with script iterator, buffer size: %zu\n", textLength);
 
   // Initialize script iterator
-  ItemizeState itemizer(textBuffer, textLength, state->direction == "ltr" ? 0 : 1);
+  ItemizeState<CharT> itemizer(textBuffer, textLength, direction == "ltr" ? 0 : 1);
   std::vector<std::string> fallbacks;
   script_t lastScript = SCRIPT_NONE;
-  double fontSize = state->fontProperties.size;
+  double fontSize = properties.size;
 
   hb_buffer_t* buffer = hb_buffer_create();
   hb_buffer_set_cluster_level(buffer, HB_BUFFER_CLUSTER_LEVEL_MONOTONE_CHARACTERS);
@@ -381,7 +395,7 @@ layoutText(
     }
 
     std::vector<FontDescriptor*> matches = data->fontManager.query(
-      state->fontProperties,
+      properties,
       data->cppFontSet,
       fallbacks
     );
@@ -438,15 +452,33 @@ layoutText(
 
         // shaping time!
         hb_buffer_set_length(buffer, 0);
-        hb_buffer_add_utf16(
-          buffer,
-          reinterpret_cast<uint16_t*>(textBuffer),
-          textLength,
-          work.start,
-          work.end - work.start
-        );
+        if constexpr (std::is_same_v<CharT, char32_t>) {
+          hb_buffer_add_utf32(
+            buffer,
+            reinterpret_cast<uint32_t*>(textBuffer),
+            textLength,
+            work.start,
+            work.end - work.start
+          );
+        } else if constexpr (std::is_same_v<CharT, char16_t>) {
+          hb_buffer_add_utf16(
+            buffer,
+            reinterpret_cast<uint16_t*>(textBuffer),
+            textLength,
+            work.start,
+            work.end - work.start
+          );
+        } else {
+          hb_buffer_add_utf8(
+            buffer,
+            reinterpret_cast<char*>(textBuffer),
+            textLength,
+            work.start,
+            work.end - work.start
+          );
+        }
         hb_buffer_set_script(buffer, script_to_hb_script(script));
-        hb_buffer_set_language(buffer, hb_language_from_string(state->lang.c_str(), -1));
+        hb_buffer_set_language(buffer, hb_language_from_string(lang.c_str(), -1));
         hb_buffer_set_direction(
           buffer,
           level & 1 ? HB_DIRECTION_RTL : HB_DIRECTION_LTR
@@ -473,8 +505,16 @@ layoutText(
         // text iteration (graphemes, codepoints, and text index)
         uint8_t graphemeState = 0;
         size_t textIndex = work.start;
-        uint32_t leftCodepoint = codePointAt(textBuffer, textLength, &textIndex);
         size_t graphemeDivider;
+
+        uint32_t leftCodepoint;
+        if constexpr (std::is_same_v<CharT, char32_t>) {
+          leftCodepoint = textBuffer[textIndex++];
+        } else if constexpr (std::is_same_v<CharT, char16_t>) {
+          leftCodepoint = codePointAtUtf16(textBuffer, textLength, &textIndex);
+        } else {
+          leftCodepoint = codePointAtUtf8(textBuffer, textLength, &textIndex);
+        }
 
         // the working segment
         Segment segment {work.start, work.start, glyphIndex, glyphIndex, false};
@@ -495,7 +535,13 @@ layoutText(
           if (graphemeDivider >= work.end) {
             isBreak = true;
           } else {
-            rightCodepoint = codePointAt(textBuffer, textLength, &textIndex);
+            if constexpr (std::is_same_v<CharT, char32_t>) {
+              rightCodepoint = textBuffer[textIndex++];
+            } else if constexpr (std::is_same_v<CharT, char16_t>) {
+              rightCodepoint = codePointAtUtf16(textBuffer, textLength, &textIndex);
+            } else {
+              rightCodepoint = codePointAtUtf8(textBuffer, textLength, &textIndex);
+            }
             isBreak = grapheme_break(&graphemeState, leftCodepoint, rightCodepoint);
           }
 
@@ -541,9 +587,10 @@ layoutText(
   hb_buffer_destroy(buffer);
 
   std::sort(layout.runs.begin(), layout.runs.end(), compareGlyphRunTextPosition);
-  orderRunsPhysically(layout.runs, state);
+  orderRunsPhysically(layout.runs);
 
-  layout.anchorY = getBaselineAdjustment(state->textBaseline, layout.metrics, fontSize);
+  layout.fontSize = fontSize;
+  layout.originY = getBaselineAdjustment(baseline, layout.metrics, fontSize);
 
   layout.width = 0;
   for (GlyphRun& run : layout.runs) {
@@ -553,17 +600,98 @@ layoutText(
     }
   }
 
-  switch (resolveTextAlignment(state)) {
+  switch (resolveTextAlignment(direction, alignment)) {
     case TEXT_ALIGNMENT_CENTER:
-      layout.anchorX = layout.width / 2;
+      layout.originX = layout.width / 2;
       break;
     case TEXT_ALIGNMENT_RIGHT:
-      layout.anchorX = layout.width;
+      layout.originX = layout.width;
       break;
     default: // TEXT_ALIGNMENT_LEFT
-      layout.anchorX = 0;
+      layout.originX = 0;
       break;
   }
 
   return layout;
+}
+
+template
+TextLayout
+layoutText<char32_t>(
+  InstanceData*,
+  const std::string&,
+  const std::string&,
+  const FontProperties&,
+  text_baseline_t,
+  text_align_t,
+  char32_t*,
+  size_t
+);
+
+template
+TextLayout
+layoutText<char16_t>(
+  InstanceData*,
+  const std::string&,
+  const std::string&,
+  const FontProperties&,
+  text_baseline_t,
+  text_align_t,
+  char16_t*,
+  size_t
+);
+
+template
+TextLayout
+layoutText<char8_t>(
+  InstanceData*,
+  const std::string&,
+  const std::string&,
+  const FontProperties&,
+  text_baseline_t,
+  text_align_t,
+  char8_t*,
+  size_t
+);
+
+void
+paintLayout(
+  cairo_t* cr,
+  const TextLayout& layout,
+  std::function<void(cairo_glyph_t*, size_t)> paintFunc
+) {
+  constexpr size_t CR_GLYPH_BUF_SIZE = 1024;
+  cairo_glyph_t glyphs[CR_GLYPH_BUF_SIZE];
+  double toPx = layout.fontSize / 1000;
+
+  double x = layout.originX;
+  double y = layout.originY;
+
+  cairo_set_font_size(cr, layout.fontSize);
+
+  for (const GlyphRun& run : layout.runs) {
+    cairo_font_face_t* crface = cairo_ft_font_face_create_for_ft_face(run.face->ftface.get(), 0);
+    cairo_set_font_face(cr, crface);
+
+    size_t hbGlyphIndex = 0;
+    while (hbGlyphIndex < run.glyphs.size()) {
+      size_t crGlyphIndex = 0;
+
+      while (crGlyphIndex < CR_GLYPH_BUF_SIZE && hbGlyphIndex < run.glyphs.size()) {
+        glyphs[crGlyphIndex].index = run.glyphs[hbGlyphIndex].id;
+        glyphs[crGlyphIndex].x = x + run.glyphs[hbGlyphIndex].x_offset * toPx;
+        glyphs[crGlyphIndex].y = y + run.glyphs[hbGlyphIndex].y_offset * toPx;
+        x += run.glyphs[hbGlyphIndex].x_advance * toPx;
+        y += run.glyphs[hbGlyphIndex].y_advance * toPx;
+
+        hbGlyphIndex += 1;
+        crGlyphIndex += 1;
+      }
+
+      paintFunc(glyphs, crGlyphIndex);
+    }
+
+    cairo_set_font_face(cr, nullptr);
+    cairo_font_face_destroy(crface);
+  }
 }
