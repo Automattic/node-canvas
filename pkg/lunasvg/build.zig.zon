@@ -5,8 +5,8 @@
     .dependencies = .{
         .cairo = .{ .path = "../cairo" },
         .lunasvg = .{
-            .url = "https://github.com/chearon/lunasvg/archive/3fd8ba9e0cd5cf0af36b1bda2d0a3bbaf8bd8da7.tar.gz",
-            .hash = "N-V-__8AAFD4FABzdNrtG-6ulAVAPIPJZde38BQWKRcKgkgV",
+            .url = "https://github.com/chearon/lunasvg/archive/bc5fe245d0b5a588e9f588561ff5c438b3f3439f.tar.gz",
+            .hash = "N-V-__8AADL3FACJ9VRobrWv3LWV87__KtWfjong_iO7pEO8",
         },
     },
 }

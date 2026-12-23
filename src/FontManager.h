@@ -71,25 +71,25 @@ class FontManager {
     ) = 0;
 
     std::vector<FontDescriptor*> query(
-      FontProperties& properties,
+      const FontProperties& properties,
       FontFaceSet* registered,
-      std::vector<std::string>& fallbacks
+      const std::vector<std::string>& fallbacks
     );
 
   private:
     void narrowByStretch(
       std::vector<FontDescriptor*>& fonts,
-      FontProperties& properties
+      const FontProperties& properties
     );
 
     void narrowByStyle(
       std::vector<FontDescriptor*>& fonts,
-      FontProperties& properties
+      const FontProperties& properties
     );
 
     FontDescriptor* narrowByWeight(
       std::vector<FontDescriptor*> fonts,
-      FontProperties& properties
+      const FontProperties& properties
     );
 
   protected:
