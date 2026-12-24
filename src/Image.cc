@@ -705,7 +705,9 @@ static void canvas_jpeg_error_exit(j_common_ptr cinfo) {
   canvas_jpeg_error_mgr *cjerr = static_cast<canvas_jpeg_error_mgr*>(cinfo->err);
   cjerr->output_message(cinfo);
   delete[] cjerr->data;
+  cjerr->data = nullptr;
   delete[] cjerr->src;
+  cjerr->src = nullptr;
   // Return control to the setjmp point
   longjmp(cjerr->setjmp_buffer, 1);
 }
