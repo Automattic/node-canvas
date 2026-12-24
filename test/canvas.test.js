@@ -1122,6 +1122,29 @@ describe('Canvas', function () {
       assert.strictEqual(metrics.width, 2.7800000000000002)
     })
 
+    it('measures and draws each ASCII whitespace character as one space (#1363)', function () {
+      const ctx = createCanvas(80, 48).getContext('2d')
+      ctx.font = '20px Arimo'
+
+      function draw (method, text) {
+        ctx.clearRect(0, 0, 80, 48)
+        ctx[method](text, 4, 20)
+        const pixels = ctx.getImageData(0, 0, 80, 48).data
+        assert.ok(pixels.some(value => value), method + ' should draw text')
+        return pixels
+      }
+
+      for (const whitespace of ['\n', '\r', '\r\n', '\t', '\f']) {
+        const text = 'A' + whitespace + 'B'
+        const expected = 'A' + ' '.repeat(whitespace.length) + 'B'
+        const label = JSON.stringify(text)
+        assert.strictEqual(ctx.measureText(text).width, ctx.measureText(expected).width, label)
+        for (const method of ['fillText', 'strokeText']) {
+          assert.deepStrictEqual(draw(method, text), draw(method, expected), method + ': ' + label)
+        }
+      }
+    })
+
     it('actualBoundingBox is correct for left, center and right alignment (#1909)', function () {
       const canvas = createCanvas(0, 0)
       const ctx = canvas.getContext('2d')
