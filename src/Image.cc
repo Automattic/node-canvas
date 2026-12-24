@@ -1645,8 +1645,13 @@ Image::GetDataMode(const Napi::CallbackInfo& info) {
 void
 Image::SetDataMode(const Napi::CallbackInfo& info, const Napi::Value& value) {
   if (value.IsNumber()) {
-    int mode = value.As<Napi::Number>().Uint32Value();
-    surface.data_mode = (ImageSurface::data_mode_t) mode;
+    int mode = value.As<Napi::Number>().Int32Value();
+    switch (mode) {
+      case ImageSurface::DATA_IMAGE:
+      case ImageSurface::DATA_MIME:
+      case ImageSurface::DATA_IMAGE | ImageSurface::DATA_MIME:
+        surface.data_mode = static_cast<ImageSurface::data_mode_t>(mode);
+    }
   }
 }
 
