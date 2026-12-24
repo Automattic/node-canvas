@@ -77,6 +77,22 @@ describe('Image', function () {
     })
   })
 
+  for (const [fixture, width, height] of [[jpgFace, 485, 401], [pngClock, 320, 320]]) {
+    it(`loads ${path.basename(fixture)} from a Unicode path (GH-1979)`, async function () {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'canvas-画像-'))
+      const filename = path.join(dir, 'café-🎨' + path.extname(fixture))
+      try {
+        fs.copyFileSync(fixture, filename)
+        const img = await loadImage(filename)
+        assert.strictEqual(img.src, filename)
+        assert.strictEqual(img.width, width)
+        assert.strictEqual(img.height, height)
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true })
+      }
+    })
+  }
+
   it('loads JPEG data URL', function () {
     const base64Encoded = fs.readFileSync(jpgFace, 'base64')
     const dataURL = `data:image/png;base64,${base64Encoded}`
