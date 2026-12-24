@@ -9,6 +9,7 @@ project adheres to [Semantic Versioning](http://semver.org/).
 ==================
 ### Fixed
 * `DOMMatrix.toJSON()` and `util.inspect` output were missing `m24`.
+* Fix leaks on rare error paths when creating a transparent pattern or attaching JPEG mime data (#2586)
 
 4.0.0-rc5
 ==================
