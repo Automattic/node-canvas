@@ -579,7 +579,6 @@ ImageSurface::decodeJPEGIntoSurface(jpeg_decompress_struct *args, Orientation or
     static_cast<size_t>(naturalWidth) * static_cast<size_t>(naturalHeight) * channels
   ];
   if (!data) {
-    jpeg_abort_decompress(args);
     jpeg_destroy_decompress(args);
     this->errorInfo.set(NULL, "malloc", errno);
     return CAIRO_STATUS_NO_MEMORY;
@@ -588,7 +587,6 @@ ImageSurface::decodeJPEGIntoSurface(jpeg_decompress_struct *args, Orientation or
   uint8_t *src = new (std::nothrow) uint8_t[static_cast<size_t>(naturalWidth) * args->output_components];
   if (!src) {
     delete[] data;
-    jpeg_abort_decompress(args);
     jpeg_destroy_decompress(args);
     this->errorInfo.set(NULL, "malloc", errno);
     return CAIRO_STATUS_NO_MEMORY;
@@ -752,7 +750,6 @@ ImageSurface::decodeJPEGBufferIntoMimeSurface(uint8_t *buf, unsigned len) {
     , stride);
 
   // Cleanup
-  jpeg_abort_decompress(&args);
   jpeg_destroy_decompress(&args);
   cairo_status_t status = cairo_surface_status(_surface);
 
