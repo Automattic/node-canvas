@@ -52,6 +52,15 @@ function assertImageDataEquals (img, data) {
 }
 
 describe('Image', function () {
+  it('ignores unsupported dataMode values', function () {
+    const img = new Image()
+    img.dataMode = Image.MODE_IMAGE | Image.MODE_MIME
+    assert.strictEqual(img.dataMode, Image.MODE_IMAGE | Image.MODE_MIME)
+
+    img.dataMode = 99
+    assert.strictEqual(img.dataMode, Image.MODE_IMAGE | Image.MODE_MIME)
+  })
+
   it('Prototype and ctor are well-shaped, don\'t hit asserts on accessors (GH-803)', function () {
     const img = new Image()
     assert.throws(function () { Image.prototype.width }, /invalid argument/i)

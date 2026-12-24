@@ -399,7 +399,7 @@ ImageSurface::loadGIFFromBuffer(uint8_t *buf, unsigned len) {
   uint8_t *data = new (std::nothrow) uint8_t[static_cast<size_t>(naturalWidth) * naturalHeight * 4];
   if (!data) {
     GIF_CLOSE_FILE(gif);
-    this->errorInfo.set(NULL, "malloc", errno);
+    this->errorInfo.set(NULL, "malloc", ENOMEM);
     return CAIRO_STATUS_NO_MEMORY;
   }
 
@@ -579,18 +579,16 @@ ImageSurface::decodeJPEGIntoSurface(jpeg_decompress_struct *args, Orientation or
     static_cast<size_t>(naturalWidth) * static_cast<size_t>(naturalHeight) * channels
   ];
   if (!data) {
-    jpeg_abort_decompress(args);
     jpeg_destroy_decompress(args);
-    this->errorInfo.set(NULL, "malloc", errno);
+    this->errorInfo.set(NULL, "malloc", ENOMEM);
     return CAIRO_STATUS_NO_MEMORY;
   }
 
   uint8_t *src = new (std::nothrow) uint8_t[static_cast<size_t>(naturalWidth) * args->output_components];
   if (!src) {
     delete[] data;
-    jpeg_abort_decompress(args);
     jpeg_destroy_decompress(args);
-    this->errorInfo.set(NULL, "malloc", errno);
+    this->errorInfo.set(NULL, "malloc", ENOMEM);
     return CAIRO_STATUS_NO_MEMORY;
   }
 
@@ -739,7 +737,7 @@ ImageSurface::decodeJPEGBufferIntoMimeSurface(uint8_t *buf, unsigned len) {
   uint8_t *data = new (std::nothrow) uint8_t[buf_size]{};
   if (!data) {
     jpeg_destroy_decompress(&args);
-    this->errorInfo.set(NULL, "malloc", errno);
+    this->errorInfo.set(NULL, "malloc", ENOMEM);
     return CAIRO_STATUS_NO_MEMORY;
   }
 
@@ -752,7 +750,6 @@ ImageSurface::decodeJPEGBufferIntoMimeSurface(uint8_t *buf, unsigned len) {
     , stride);
 
   // Cleanup
-  jpeg_abort_decompress(&args);
   jpeg_destroy_decompress(&args);
   cairo_status_t status = cairo_surface_status(_surface);
 
@@ -788,14 +785,14 @@ cairo_status_t
 ImageSurface::assignDataAsMime(uint8_t *data, unsigned len, const char *mime_type) {
   uint8_t *mime_data = (uint8_t *) malloc(len);
   if (!mime_data) {
-    this->errorInfo.set(NULL, "malloc", errno);
+    this->errorInfo.set(NULL, "malloc", ENOMEM);
     return CAIRO_STATUS_NO_MEMORY;
   }
 
   read_closure_t *mime_closure = (read_closure_t *) malloc(sizeof(read_closure_t));
   if (!mime_closure) {
     free(mime_data);
-    this->errorInfo.set(NULL, "malloc", errno);
+    this->errorInfo.set(NULL, "malloc", ENOMEM);
     return CAIRO_STATUS_NO_MEMORY;
   }
 
@@ -1495,7 +1492,7 @@ cairo_status_t ImageSurface::loadBMP(FILE *stream){
 
   if (!buf) {
     fclose(stream);
-    errorInfo.set(NULL, "malloc", errno);
+    errorInfo.set(NULL, "malloc", ENOMEM);
     return CAIRO_STATUS_NO_MEMORY;
   }
 
@@ -1648,8 +1645,13 @@ Image::GetDataMode(const Napi::CallbackInfo& info) {
 void
 Image::SetDataMode(const Napi::CallbackInfo& info, const Napi::Value& value) {
   if (value.IsNumber()) {
-    int mode = value.As<Napi::Number>().Uint32Value();
-    surface.data_mode = (ImageSurface::data_mode_t) mode;
+    int mode = value.As<Napi::Number>().Int32Value();
+    switch (mode) {
+      case ImageSurface::DATA_IMAGE:
+      case ImageSurface::DATA_MIME:
+      case ImageSurface::DATA_IMAGE | ImageSurface::DATA_MIME:
+        surface.data_mode = static_cast<ImageSurface::data_mode_t>(mode);
+    }
   }
 }
 
