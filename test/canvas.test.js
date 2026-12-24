@@ -503,6 +503,21 @@ describe('Canvas', function () {
     myCanvas.width = 120
   })
 
+  it('Canvas#width= clears the save() stack (#2195)', function () {
+    const canvas = createCanvas(100, 100)
+    const ctx = canvas.getContext('2d')
+
+    ctx.fillStyle = '#f00'
+    ctx.save()
+    canvas.width = 200
+    ctx.restore()
+    assert.equal(ctx.fillStyle, '#000000')
+
+    ctx.fillStyle = '#00f'
+    ctx.fillRect(0, 0, 1, 1)
+    assert.strictEqual(ctx.getImageData(0, 0, 1, 1).data.join(','), '0,0,255,255')
+  })
+
   it('Canvas#stride', function () {
     const canvas = createCanvas(24, 10)
     assert.ok(canvas.stride >= 24, 'canvas.stride is too short')
