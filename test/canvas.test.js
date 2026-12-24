@@ -1223,6 +1223,38 @@ describe('Canvas', function () {
     })
   })
 
+  it('Context2d#fillText() condenses around x when maxWidth applies (#2667)', function () {
+    // A mild squeeze: macOS's Helvetica (the sans-serif there) draws nothing
+    // when condensed below ~0.37
+    const x = 200
+    const maxWidth = 150
+    for (const [align, left, right] of [
+      ['start', x, x + maxWidth],
+      ['center', x - maxWidth / 2, x + maxWidth / 2],
+      ['end', x - maxWidth, x]
+    ]) {
+      const canvas = createCanvas(400, 40)
+      const ctx = canvas.getContext('2d')
+      ctx.font = '20px sans-serif'
+      ctx.textAlign = align
+      ctx.fillText('Drawing text can be fun!', x, 30, maxWidth)
+
+      const { data } = ctx.getImageData(0, 0, 400, 40)
+      let minX = Infinity
+      let maxX = -Infinity
+      for (let i = 3; i < data.length; i += 4) {
+        if (data[i] === 0) continue
+        const px = ((i - 3) / 4) % 400
+        minX = Math.min(minX, px)
+        maxX = Math.max(maxX, px)
+      }
+
+      // Ink may start a pixel or two inside the box (side bearings), never outside it.
+      assert.ok(minX >= left - 1 && minX <= left + 4, `${align}: ink starts at ${minX}, want ~${left}`)
+      assert.ok(maxX <= right + 1 && maxX >= right - 4, `${align}: ink ends at ${maxX}, want ~${right}`)
+    }
+  })
+
   it('Context2d#currentTransform', function () {
     const canvas = createCanvas(20, 20)
     const ctx = canvas.getContext('2d')

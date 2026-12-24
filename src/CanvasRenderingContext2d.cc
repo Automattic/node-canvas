@@ -2458,7 +2458,11 @@ Context2d::paintText(const Napi::CallbackInfo& info, bool stroke) {
     if (args[2] <= 0) return;
     double scaled_by = get_text_scale(layout, args[2]);
     cairo_save(context());
+    // Condense around the anchor point, not the origin, so the text stays
+    // aligned at x
+    cairo_translate(context(), args[0], 0);
     cairo_scale(context(), scaled_by, 1);
+    cairo_translate(context(), -args[0], 0);
   }
 
   paintLayout(context(), layout, [this, stroke](cairo_glyph_t* glyphs, size_t num_glyphs) {
