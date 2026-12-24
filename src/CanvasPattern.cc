@@ -138,6 +138,9 @@ Pattern::createCairoPattern(double alpha, cairo_filter_t patternQuality) {
     );
     cairo_t *mask_context = cairo_create(mask_surface);
     if (cairo_status(mask_context) != CAIRO_STATUS_SUCCESS) {
+      cairo_destroy(mask_context);
+      cairo_surface_destroy(mask_surface);
+      cairo_pattern_destroy(pattern);
       return NULL;
     }
     cairo_set_source(mask_context, pattern);
