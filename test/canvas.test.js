@@ -2325,6 +2325,16 @@ describe('Canvas', function () {
       assert.throws(function () { ctx.putImageData(undefined, 0, 0) }, TypeError)
     })
 
+    it('throws if the buffer of the ImageData is detached', function () {
+      const canvas = createCanvas(1, 1)
+      const ctx = canvas.getContext('2d')
+      const imageData = createImageData(new Uint8ClampedArray([1, 2, 3, 255]), 1, 1)
+      const buffer = imageData.data.buffer
+      structuredClone(buffer, { transfer: [buffer] })
+      assert.throws(function () { ctx.putImageData(imageData, 0, 0) }, /InvalidStateError/)
+      assert.deepEqual([...ctx.getImageData(0, 0, 1, 1).data], [0, 0, 0, 0])
+    })
+
     it('throws if canvas is a PDF canvas (#1853)', function () {
       const canvas = createCanvas(3, 6, 'pdf')
       const ctx = canvas.getContext('2d')
