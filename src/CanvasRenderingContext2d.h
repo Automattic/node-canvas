@@ -38,6 +38,11 @@ struct canvas_state_t {
   bool imageSmoothingEnabled = true;
   std::string direction = "ltr";
   std::string lang = "";
+  // cairo refuses non-invertible matrices and puts the whole context into a
+  // permanent error state if given one. When the canvas transform becomes
+  // non-invertible we keep it here instead, and leave cairo's matrix alone.
+  bool transformInvertible = true;
+  cairo_matrix_t nonInvertibleTransform = { 1., 0., 0., 1., 0., 0. };
 
   canvas_state_t() {}
 
@@ -61,6 +66,8 @@ struct canvas_state_t {
     imageSmoothingEnabled = other.imageSmoothingEnabled;
     direction = other.direction;
     lang = other.lang;
+    transformInvertible = other.transformInvertible;
+    nonInvertibleTransform = other.nonInvertibleTransform;
   }
 };
 
@@ -181,6 +188,10 @@ class Context2d : public Napi::ObjectWrap<Context2d> {
     void inline setSourceRGBA(cairo_t *ctx, rgba_t color);
     void blur(cairo_surface_t *surface, int radius);
     void shadow(void (fn)(cairo_t *cr));
+    void getTransformMatrix(cairo_matrix_t *matrix);
+    void setTransformMatrix(const cairo_matrix_t *matrix);
+    void applyTransform(const cairo_matrix_t *matrix);
+    inline bool hasInvertibleTransform() { return state->transformInvertible; }
     void savePath();
     void restorePath();
     void inline setFillRule(Napi::Value value);
