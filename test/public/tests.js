@@ -752,6 +752,37 @@ tests['createRadialGradient()'] = function (ctx) {
   ctx.fillRect(0, 0, 150, 150)
 }
 
+tests['createConicGradient()'] = function (ctx) {
+  const wheel = ctx.createConicGradient(0, 60, 60)
+  wheel.addColorStop(0, '#f00')
+  wheel.addColorStop(1 / 6, '#ff0')
+  wheel.addColorStop(2 / 6, '#0f0')
+  wheel.addColorStop(3 / 6, '#0ff')
+  wheel.addColorStop(4 / 6, '#00f')
+  wheel.addColorStop(5 / 6, '#f0f')
+  wheel.addColorStop(1, '#f00')
+  ctx.fillStyle = wheel
+  ctx.beginPath()
+  ctx.arc(60, 60, 50, 0, Math.PI * 2)
+  ctx.fill()
+
+  const pie = ctx.createConicGradient(-Math.PI / 2, 150, 60)
+  pie.addColorStop(0, '#019F62')
+  pie.addColorStop(0.35, '#019F62')
+  pie.addColorStop(0.35, '#FF5F98')
+  pie.addColorStop(0.6, '#FF5F98')
+  pie.addColorStop(0.6, '#00C9FF')
+  ctx.fillStyle = pie
+  ctx.fillRect(120, 30, 60, 60)
+
+  const fade = ctx.createConicGradient(Math.PI / 4, 100, 150)
+  fade.addColorStop(0, 'rgba(0,0,255,0)')
+  fade.addColorStop(1, 'rgba(0,0,255,1)')
+  ctx.strokeStyle = fade
+  ctx.lineWidth = 20
+  ctx.strokeRect(30, 130, 140, 40)
+}
+
 tests.globalAlpha = function (ctx) {
   ctx.globalAlpha = 0.5
   ctx.fillStyle = 'rgba(0,0,0,0.5)'

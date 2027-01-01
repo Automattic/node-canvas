@@ -38,6 +38,7 @@ ctx.quality = 'best'
 const grad = ctx.createLinearGradient(0, 1, 2, 3)
 expectType<Canvas.CanvasGradient>(grad)
 grad.addColorStop(0.1, 'red')
+expectType<Canvas.CanvasGradient>(ctx.createConicGradient(0, 1, 2))
 
 const dm = new Canvas.DOMMatrix([1, 2, 3, 4, 5, 6])
 expectType<number>(dm.a)

@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](http://semver.org/).
 
 (Unreleased)
 ==================
+### Added
+* `ctx.createConicGradient()` (#2222)
 ### Fixed
 * `DOMMatrix.toJSON()` and `util.inspect` output were missing `m24`.
 
