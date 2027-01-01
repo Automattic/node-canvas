@@ -2154,6 +2154,212 @@ describe('Canvas', function () {
     assert.equal(0, imageData.data[i + 2])
     assert.equal(255, imageData.data[i + 3])
   })
+
+  describe('Context2d#createConicGradient()', function () {
+    const RED = [255, 0, 0, 255]
+    const GREEN = [0, 255, 0, 255]
+    const BLUE = [0, 0, 255, 255]
+    const WHITE = [255, 255, 255, 255]
+    const CLEAR = [0, 0, 0, 0]
+
+    function createGradient (ctx, startAngle, x, y, stops) {
+      const gradient = ctx.createConicGradient(startAngle, x, y)
+      for (const [offset, color] of stops) gradient.addColorStop(offset, color)
+      return gradient
+    }
+
+    // One solid color per quarter turn
+    const quarters = [
+      [0, '#f00'], [0.25, '#f00'],
+      [0.25, '#0f0'], [0.5, '#0f0'],
+      [0.5, '#00f'], [0.75, '#00f'],
+      [0.75, '#fff'], [1, '#fff']
+    ]
+
+    function assertPixel (ctx, x, y, expected, tolerance = 0) {
+      const actual = Array.from(ctx.getImageData(x, y, 1, 1).data)
+      assert(
+        actual.every((value, i) => Math.abs(value - expected[i]) <= tolerance),
+        `pixel ${x},${y} is ${actual}, expected ${expected}`
+      )
+    }
+
+    function assertQuarters (ctx, bottomRight, bottomLeft, topLeft, topRight) {
+      for (const [near, far] of [[19, 20], [0, 39]]) {
+        assertPixel(ctx, 39, far, bottomRight)
+        assertPixel(ctx, near, 39, bottomLeft)
+        assertPixel(ctx, 0, near, topLeft)
+        assertPixel(ctx, far, 0, topRight)
+        assertPixel(ctx, far, far, bottomRight)
+        assertPixel(ctx, near, far, bottomLeft)
+        assertPixel(ctx, near, near, topLeft)
+        assertPixel(ctx, far, near, topRight)
+      }
+    }
+
+    it('starts on the positive x axis and goes clockwise', function () {
+      const ctx = createCanvas(40, 40).getContext('2d')
+      ctx.fillStyle = createGradient(ctx, 0, 20, 20, quarters)
+      ctx.fillRect(0, 0, 40, 40)
+      assertQuarters(ctx, RED, GREEN, BLUE, WHITE)
+    })
+
+    it('rotates by startAngle', function () {
+      for (const startAngle of [Math.PI / 2, -3 * Math.PI / 2, 9 * Math.PI / 2]) {
+        const ctx = createCanvas(40, 40).getContext('2d')
+        ctx.fillStyle = createGradient(ctx, startAngle, 20, 20, quarters)
+        ctx.fillRect(0, 0, 40, 40)
+        assertQuarters(ctx, WHITE, RED, GREEN, BLUE)
+      }
+    })
+
+    it('interpolates colors by angle', function () {
+      const ctx = createCanvas(101, 101).getContext('2d')
+      ctx.fillStyle = createGradient(ctx, 0, 50.5, 50.5, [[0, '#000'], [1, '#fff']])
+      ctx.fillRect(0, 0, 101, 101)
+      for (const [x, y] of [[90, 60], [50, 100], [20, 70], [0, 50], [10, 0], [50, 0], [100, 30]]) {
+        const turn = (Math.atan2(y - 50, x - 50) / (2 * Math.PI) + 1) % 1
+        const gray = Math.round(turn * 255)
+        assertPixel(ctx, x, y, [gray, gray, gray, 255], 1)
+      }
+    })
+
+    it('interpolates colors without premultiplying alpha', function () {
+      const ctx = createCanvas(40, 40).getContext('2d')
+      ctx.fillStyle = createGradient(ctx, 0, 20, 20, [[0, 'rgba(255, 0, 0, 0)'], [1, '#00f']])
+      ctx.fillRect(0, 0, 40, 40)
+      assertPixel(ctx, 0, 20, [128, 0, 127, 127], 4)
+    })
+
+    it('extends the first and last colors', function () {
+      const ctx = createCanvas(40, 40).getContext('2d')
+      ctx.fillStyle = createGradient(ctx, 0, 20, 20, [[0.5, '#f00'], [0.5, '#00f']])
+      ctx.fillRect(0, 0, 40, 40)
+      assertQuarters(ctx, RED, RED, BLUE, BLUE)
+    })
+
+    it('sorts stops by offset and keeps the order of repeated offsets', function () {
+      const ctx = createCanvas(40, 40).getContext('2d')
+      ctx.fillStyle = createGradient(ctx, 0, 20, 20, [
+        [0.5, '#f00'], [0.5, '#fff'], [0.5, '#00f'], [0, '#f00'], [1, '#00f']
+      ])
+      ctx.fillRect(0, 0, 40, 40)
+      assertQuarters(ctx, RED, RED, BLUE, BLUE)
+    })
+
+    it('is a solid color with one stop and transparent with none', function () {
+      const ctx = createCanvas(40, 40).getContext('2d')
+      ctx.fillStyle = createGradient(ctx, 0, 20, 20, [])
+      ctx.fillRect(0, 0, 40, 40)
+      assertQuarters(ctx, CLEAR, CLEAR, CLEAR, CLEAR)
+      ctx.fillStyle = createGradient(ctx, 0, 20, 20, [[0.3, '#0f0']])
+      ctx.fillRect(0, 0, 40, 40)
+      assertQuarters(ctx, GREEN, GREEN, GREEN, GREEN)
+    })
+
+    it('uses the transform at the time of drawing', function () {
+      const ctx = createCanvas(40, 40).getContext('2d')
+      ctx.fillStyle = createGradient(ctx, 0, 0, 0, quarters)
+      ctx.translate(20, 20)
+      ctx.rotate(Math.PI / 2)
+      ctx.scale(10, 10)
+      ctx.fillRect(-2, -2, 4, 4)
+      assertQuarters(ctx, WHITE, RED, GREEN, BLUE)
+    })
+
+    it('works with very uneven scales', function () {
+      const ctx = createCanvas(40, 40).getContext('2d')
+      ctx.scale(1, 1e-6)
+      ctx.fillStyle = createGradient(ctx, 0, 20, 2e7, quarters)
+      ctx.fillRect(0, 0, 40, 4e7)
+      assertQuarters(ctx, RED, GREEN, BLUE, WHITE)
+    })
+
+    it('works when the center is far outside of the canvas', function () {
+      const ctx = createCanvas(40, 40).getContext('2d')
+      for (const x of [-10, -1e6, -1e300]) {
+        ctx.clearRect(0, 0, 40, 40)
+        ctx.fillStyle = createGradient(ctx, 0, x, 20, quarters)
+        ctx.fillRect(0, 0, 40, 40)
+        assertQuarters(ctx, RED, RED, WHITE, WHITE)
+      }
+    })
+
+    it('covers miters and square caps of strokes', function () {
+      const ctx = createCanvas(40, 40).getContext('2d')
+      const gradient = createGradient(ctx, 0, 20, 20, [[0, '#0f0']])
+      const draw = style => {
+        ctx.clearRect(0, 0, 40, 40)
+        ctx.strokeStyle = style
+        ctx.lineWidth = 8
+        ctx.lineCap = 'square'
+        ctx.beginPath()
+        ctx.moveTo(5, 10)
+        ctx.lineTo(25, 15)
+        ctx.lineTo(5, 20)
+        ctx.moveTo(10, 30)
+        ctx.lineTo(20, 35)
+        ctx.stroke()
+        return ctx.getImageData(0, 0, 40, 40).data
+      }
+      assert.deepStrictEqual(draw(gradient), draw('#0f0'))
+      ctx.miterLimit = Infinity
+      assert.deepStrictEqual(draw(gradient), draw('#0f0'))
+    })
+
+    it('works in PDFs and SVGs', function () {
+      for (const [width, height, type] of [[40, 40, 'pdf'], [40, 40, 'svg'], [14400, 1, 'pdf']]) {
+        const canvas = createCanvas(width, height, type)
+        const ctx = canvas.getContext('2d')
+        const empty = createCanvas(width, height, type).toBuffer().length
+        ctx.fillStyle = createGradient(ctx, 0, 20, 20, quarters)
+        ctx.fillRect(0, 0, width, height)
+        assert(canvas.toBuffer().length > empty)
+      }
+    })
+
+    it('works with strokes, text and globalAlpha', function () {
+      const ctx = createCanvas(40, 40).getContext('2d')
+      ctx.globalAlpha = 0.5
+      ctx.strokeStyle = createGradient(ctx, 0, 20, 20, quarters)
+      ctx.lineWidth = 10
+      ctx.strokeRect(5, 5, 30, 30)
+      assertPixel(ctx, 36, 36, [255, 0, 0, 128], 1)
+      assertPixel(ctx, 3, 36, [0, 255, 0, 128], 1)
+      assertPixel(ctx, 20, 20, CLEAR)
+
+      ctx.clearRect(0, 0, 40, 40)
+      ctx.globalAlpha = 1
+      const arimo = new FontFace('Arimo', path.join(__dirname, '/fixtures/Arimo-Regular.ttf'))
+      fonts.add(arimo)
+      ctx.font = '30px Arimo'
+      const drawText = style => {
+        ctx.clearRect(0, 0, 40, 40)
+        ctx.fillStyle = style
+        ctx.fillText('conic', -5, 30)
+        return ctx.getImageData(0, 0, 40, 40).data
+      }
+      const actual = drawText(createGradient(ctx, 0, 20, 20, [[0, '#0f0']]))
+      const expected = drawText('#0f0')
+      fonts.delete(arimo)
+      assert(expected.some(value => value !== 0))
+      assert.deepStrictEqual(actual, expected)
+    })
+
+    it('throws a TypeError for arguments that are not finite numbers', function () {
+      const ctx = createCanvas(40, 40).getContext('2d')
+      assert.throws(() => ctx.createConicGradient(), TypeError)
+      assert.throws(() => ctx.createConicGradient(0, 0), TypeError)
+      const gradient = ctx.createConicGradient(0, 0, 0)
+      for (const value of [NaN, Infinity, -Infinity]) {
+        assert.throws(() => ctx.createConicGradient(value, 0, 0), TypeError)
+        assert.throws(() => ctx.createConicGradient(0, value, 0), TypeError)
+        assert.throws(() => ctx.createConicGradient(0, 0, value), TypeError)
+        assert.throws(() => gradient.addColorStop(value, '#f00'), TypeError)
+      }
+    })
+  })
+
   it('Canvas has class string of `HTMLCanvasElement`', function () {
     const canvas = createCanvas(20, 1)
 

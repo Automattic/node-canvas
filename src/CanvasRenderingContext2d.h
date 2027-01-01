@@ -124,6 +124,7 @@ class Context2d : public Napi::ObjectWrap<Context2d> {
     Napi::Value CreatePattern(const Napi::CallbackInfo& info);
     Napi::Value CreateLinearGradient(const Napi::CallbackInfo& info);
     Napi::Value CreateRadialGradient(const Napi::CallbackInfo& info);
+    Napi::Value CreateConicGradient(const Napi::CallbackInfo& info);
     Napi::Value GetFormat(const Napi::CallbackInfo& info);
     Napi::Value GetPatternQuality(const Napi::CallbackInfo& info);
     Napi::Value GetImageSmoothingEnabled(const Napi::CallbackInfo& info);
@@ -184,7 +185,8 @@ class Context2d : public Napi::ObjectWrap<Context2d> {
     void savePath();
     void restorePath();
     void inline setFillRule(Napi::Value value);
-    bool setFillSource();
+    // Pass the glyphs when they are drawn instead of the current path
+    bool setFillSource(const cairo_glyph_t *glyphs = nullptr, int numGlyphs = 0);
     void fill(bool preserve = false);
     void stroke(bool preserve = false);
     void save();

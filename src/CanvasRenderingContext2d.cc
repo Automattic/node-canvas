@@ -129,6 +129,7 @@ Context2d::Initialize(Napi::Env& env, Napi::Object& exports) {
     InstanceMethod<&Context2d::CreatePattern>("createPattern", napi_default_method),
     InstanceMethod<&Context2d::CreateLinearGradient>("createLinearGradient", napi_default_method),
     InstanceMethod<&Context2d::CreateRadialGradient>("createRadialGradient", napi_default_method),
+    InstanceMethod<&Context2d::CreateConicGradient>("createConicGradient", napi_default_method),
     InstanceMethod<&Context2d::BeginTag>("beginTag", napi_default_method),
     InstanceMethod<&Context2d::EndTag>("endTag", napi_default_method),
     InstanceAccessor<&Context2d::GetFormat>("pixelFormat", napi_default_jsproperty),
@@ -334,7 +335,7 @@ Context2d::setFillRule(Napi::Value value) {
 }
 
 bool
-Context2d::setFillSource() {
+Context2d::setFillSource(const cairo_glyph_t *glyphs, int numGlyphs) {
   cairo_pattern_t *new_pattern;
   bool needsRestore = false;
   if (Napi::Object jsPattern; (jsPattern = state->fillPattern.Value())) {
@@ -381,7 +382,21 @@ Context2d::setFillSource() {
     cairo_pattern_destroy(new_pattern);
   } else if (Napi::Object jsGradient; (jsGradient = state->fillGradient.Value())) {
     Gradient *gradient = Gradient::Unwrap(jsGradient);
-    if (state->globalAlpha < 1) {
+    if (gradient->isConic()) {
+      double x1, y1, x2, y2;
+      if (glyphs && numGlyphs > 0) {
+        // These are relative to the first glyph
+        cairo_text_extents_t extents;
+        cairo_glyph_extents(_context, glyphs, numGlyphs, &extents);
+        x1 = glyphs[0].x + extents.x_bearing;
+        y1 = glyphs[0].y + extents.y_bearing;
+        x2 = x1 + extents.width;
+        y2 = y1 + extents.height;
+      } else {
+        cairo_path_extents(_context, &x1, &y1, &x2, &y2);
+      }
+      gradient->setConicSource(_context, state->globalAlpha, x1, y1, x2, y2);
+    } else if (state->globalAlpha < 1) {
       new_pattern = create_transparent_gradient(gradient->pattern(), state->globalAlpha);
       if (new_pattern == NULL) {
         Napi::Error::New(env, "Unexpected gradient type").ThrowAsJavaScriptException();
@@ -441,7 +456,13 @@ Context2d::stroke(bool preserve) {
     cairo_pattern_destroy(new_pattern);
   } else if (Napi::Object jsGradient; (jsGradient = state->strokeGradient.Value())) {
     Gradient *gradient = Gradient::Unwrap(jsGradient);
-    if (state->globalAlpha < 1) {
+    if (gradient->isConic()) {
+      double x1, y1, x2, y2;
+      cairo_path_extents(_context, &x1, &y1, &x2, &y2);
+      // Square caps reach sqrt(2) half line widths, miters up to the miter limit
+      double reach = cairo_get_line_width(_context) / 2 * std::max(1.5, cairo_get_miter_limit(_context));
+      gradient->setConicSource(_context, state->globalAlpha, x1 - reach, y1 - reach, x2 + reach, y2 + reach);
+    } else if (state->globalAlpha < 1) {
       new_pattern = create_transparent_gradient(gradient->pattern(), state->globalAlpha);
       if (new_pattern == NULL) {
         Napi::Error::New(env, "Unexpected gradient type").ThrowAsJavaScriptException();
@@ -2158,6 +2179,13 @@ Context2d::CreateRadialGradient(const Napi::CallbackInfo& info) {
   return ret.IsJust() ? ret.Unwrap() : env.Undefined();
 }
 
+Napi::Value
+Context2d::CreateConicGradient(const Napi::CallbackInfo& info) {
+  Napi::Function ctor = env.GetInstanceData<InstanceData>()->CanvasGradientCtor.Value();
+  Napi::Maybe<Napi::Object> ret = ctor.New({ info[0], info[1], info[2] });
+  return ret.IsJust() ? ret.Unwrap() : env.Undefined();
+}
+
 /*
  * Bezier curve.
  */
@@ -2414,7 +2442,7 @@ Context2d::paintGlyphs(
     if (needsRestore) cairo_restore(context());
     restorePath();
   } else {
-    bool needsRestore = setFillSource();
+    bool needsRestore = setFillSource(glyphs, static_cast<int>(numGlyphs));
     // TODO: use cairo_show_text_glyphs!
     cairo_show_glyphs(context(), glyphs, numGlyphs);
     if (needsRestore) cairo_restore(context());
